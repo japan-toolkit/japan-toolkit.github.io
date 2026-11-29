@@ -1,0 +1,6 @@
+{
+ "nenkin-refund:faq[2].a": {
+  "en": "No. If your last month of enrollment was April 2021 or later, at most 60 months (5 years) are counted, even if you paid longer. If you have 10 years or more in total, you cannot get the refund; you qualify for a pension in old age instead.",
+  "why": "2026-11-19 en-only fix: dropped 'For Employees' Pension' from the 60-month cap sentence. vi/ne/id/my/ja already stated the cap generally (checked 2026-11-30)."
+ }
+}

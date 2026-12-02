@@ -75,5 +75,24 @@ code, out = run(table, "--js", "2027")
 line = [l for l in out.splitlines() if l.startswith("const HEALTH_RATE_FY2027")]
 check("--js line round-trips", code == 0 and len(line) == 1 and cr.read_current(line[0]) == CUR)
 
+# 10. national rates (介護 / 子ども・子育て支援金) on the same page
+NAT = cr.read_national(JS)
+check("insurance.js national rates read as %", NAT == {"kaigo": 1.62, "kodomo": 0.23})
+page = table + "\n介護保険料率（40歳から64歳）は全国一律で１．６２％です。\n子ども・子育て支援金率は0.23％（全国一律）"
+code, out = run(page)
+check("national identical → exit 0", code == 0 and "介護保険料率: 1.62% (identical)" in out and "子ども・子育て支援金率: 0.23% (identical)" in out)
+code, out = run(table)
+check("national not in text → NOT READ, exit 0", code == 0 and out.count("NOT READ") == 2)
+code, out = run(page.replace("１．６２", "1.59"))
+check("介護 changed → exit 2", code == 2 and "CHANGED 介護保険料率: 1.62% -> 1.59%" in out)
+code, out = run(page.replace("0.23％", "0.35％"))
+check("子ども changed → exit 2", code == 2 and "CHANGED 子ども・子育て支援金率: 0.23% -> 0.35%" in out)
+code, out = run(page + "\n（前年度の介護保険料率 1.59%）")
+check("two 介護 rates → exit 1", code == 1 and "介護保険料率: two different rates" in out and "NOT READ" not in out)
+r, p = cr.parse_national("令和9年3月分からの介護保険料率は1.62% / 東京支部の健康保険料率 9.85% / 介護保険料率 令和9年度 2.0%")
+check("year and prefecture rate not taken as national", r == {"kaigo": 1.62} and not p)
+code, out = run(page.replace(f"| 佐賀県 | {CUR['佐賀']:.2f}% |", "| 佐賀県 | 10.60% |").replace("１．６２", "1.70"))
+check("prefecture + national changed → exit 2, both named", code == 2 and "CHANGED 佐賀" in out and "CHANGED 介護保険料率" in out)
+
 print("check_rates tests:", "ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

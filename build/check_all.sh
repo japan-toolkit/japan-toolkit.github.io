@@ -14,5 +14,6 @@ step "stale translations";    python3 build/check_stale.py
 step "official sources";      python3 build/check_sources.py
 step "links / hreflang";      python3 build/check_links.py dist
 step "pages at 390px";        node build/check_pages.js dist
+step "takehome year switch";  node build/test_takehome_year.js dist
 if [ -n "$AXE" ]; then step "accessibility"; node build/check_a11y.js dist "$AXE"; else step "accessibility: skipped (set AXE=...)"; fi
 printf '\nALL CHECKS PASSED\n'

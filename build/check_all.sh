@@ -9,6 +9,7 @@ step "build";                 python3 build/build.py
 step "calculator tests";      for t in tools/*/test_*.js; do echo "$t"; node "$t" >/dev/null; done
 step "Python tool tests";     for t in build/test_*.py; do echo "$t"; python3 -I "$t" >/dev/null; done
 step "check script test";     node build/test_check_pages.js
+step "live-diff script test"; node build/test_diff_live.js
 step "term check";            python3 build/check_terms.py
 step "stale translations";    python3 build/check_stale.py
 step "official sources";      python3 build/check_sources.py

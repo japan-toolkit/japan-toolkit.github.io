@@ -53,6 +53,7 @@ The site exists to earn money; "official release" = the start of earning. Two wa
    Then `python3 build/check_links.py` (offline: internal links, #anchors, canonical, hreflang, sitemap): 0 problems.
    Then `python3 build/check_stale.py` (git history; needs a full clone, not `--depth 1`): no translation older than a later English change. An English-only change that needs no translation goes in `build/stale_ok.json` with the reason.
    Then `node build/check_a11y.js dist <axe.min.js>` (axe-core installed outside the repo, see the file header): 0 violations in light and dark.
+   Then `node build/diff_live.js <main worktree> dist --out <scratchpad>/diff.md` (`git worktree add <dir> origin/main` first): Japanese list of every text a visitor will see change versus the live site (title, description, body after JS, FAQ opened). Put the short version in the approval request so the owner sees exactly what goes live.
 3. Deploy only after the owner approves: clone `main`, replace its contents with `dist/` (keep `.git`), commit, push.
    Until approval, push work to a branch named `daily/YYYY-MM-DD` instead.
 

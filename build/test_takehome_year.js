@@ -3,7 +3,9 @@
 //   - the pressed year button (2026 / 2027) for dates around 2027-01-01 and in 2028 (the page clamps to 2027),
 //   - the shown take-home equals engine.js + insurance.js for that year (default inputs: 250,000 yen pay,
 //     10,000 yen commuting, 東京, 0 dependants), and that 2026 and 2027 give different results (so the check can tell them apart),
-//   - clicking the other year button switches the result.
+//   - clicking the other year button switches the result,
+//   - the 'tables for this year not added yet' notice (#y-note) is hidden up to 2027 and shown from 2028 with the
+//     visitor's year (native digits in ne/my) in all six languages.
 // Reason: the year switches on its own on 2027-01-01 (ops/FY2027.md D); this proves it now instead of 'check once in January'.
 // The year is the visitor's own clock (local time zone), so a visitor in Vietnam (UTC+7) switches 2 hours after Japan.
 // usage: node build/test_takehome_year.js dist        (exit 0 = all pass, 1 = a failure)
@@ -70,6 +72,20 @@ server.listen(0, '127.0.0.1', async () => {
     await p.click(`#y${o}`);
     const s2 = await p.evaluate(() => ({ pressed: document.querySelector('.year button[aria-pressed="true"]').dataset.y, net: document.getElementById('v-net').textContent }));
     if (+s2.pressed !== o || s2.net !== E[o]) fail(`${label}: after clicking ${o}: pressed ${s2.pressed}, take-home ${s2.net}, expected ${E[o]}`);
+    // Notice: only when the visitor's year has no table yet.
+    const want = s.now > 2027;
+    const note = await p.evaluate(() => { const n = document.getElementById('y-note'); return { shown: !n.hidden && n.offsetHeight > 0, text: n.textContent }; });
+    if (note.shown !== want) fail(`${label}: notice ${note.shown ? 'shown' : 'hidden'}, expected ${want ? 'shown' : 'hidden'}`);
+    if (want) {
+      const D = { ne: '०१२३४५६७८९', my: '၀၁၂၃၄၅၆၇၈၉' };
+      for (const l of ['vi', 'ne', 'id', 'my', 'en', 'ja']) {
+        await p.goto(url.replace('/en/', `/${l}/`), { waitUntil: 'load' });
+        const t = await p.evaluate(() => { const n = document.getElementById('y-note'); return n.hidden ? '' : n.textContent; });
+        const yy = String(s.now).replace(/[0-9]/g, d => D[l] ? D[l][d] : d), y27 = '2027'.replace(/[0-9]/g, d => D[l] ? D[l][d] : d);
+        if (!t.includes(yy) || !t.includes(y27) || t.includes('{Y}')) fail(`${label}: ${l} notice "${t}" should name ${yy} and ${y27}`);
+      }
+      if (errs.length) fail(`${label}: JS error on a language page ${errs.join('; ')}`);
+    }
     console.log(`${fails ? '..' : 'ok'} ${label}: ${tz} → ${s.pressed} ${s.net}; click ${o} → ${s2.net}`);
     await ctx.close();
   }

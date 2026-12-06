@@ -97,12 +97,8 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
         <label for="nmonths"><span data-i="nmonths"></span><span class="hint" data-i="nmonthsHint"></span>
           <input id="nmonths" type="number" inputmode="numeric" min="0" max="119" value="24"></label>
         <label for="fy"><span data-i="fy"></span>
-          <select id="fy">
-            <option value="2026">Apr 2026 – Mar 2027</option>
-            <option value="2025">Apr 2025 – Mar 2026</option>
-            <option value="2024">Apr 2024 – Mar 2025</option>
-            <option value="2023">Apr 2023 – Mar 2024</option>
-          </select></label>
+          <select id="fy"></select></label>
+        <p class="hint" id="fy-note" style="margin:-8px 0 0;font-size:12.5px;color:var(--muted)" hidden></p>
       </div>
       <p class="warn" id="warn"></p>
     </form>
@@ -133,6 +129,12 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 const RATE = 0.183; // 厚生年金保険料率 (fixed since Sept 2017)
 const PREMIUM = {2026:17920, 2025:17510, 2024:16980, 2023:16520}; // 国民年金保険料 (monthly)
 const TAX = 0.2042;
+// Fiscal years (Apr–Mar) with a known premium. The select is built from PREMIUM, newest first.
+// A visitor whose own date is in a later fiscal year sees a notice (fyNote) instead of a silent gap (ops/FY2027.md C).
+const FYS = Object.keys(PREMIUM).map(Number).sort((a,b)=>b-a), LATEST_FY = FYS[0];
+const NOW = new Date(), NOW_FY = NOW.getMonth()>=3 ? NOW.getFullYear() : NOW.getFullYear()-1;
+const DIGITS = {ne:"०१२३४५६७८९", my:"၀၁၂၃၄၅၆၇၈၉"};
+const localDigits = (s,l) => DIGITS[l] ? String(s).replace(/[0-9]/g,d=>DIGITS[l][d]) : String(s);
 
 function factor(months, cap){ // 支給額/支給率 計算に用いる数
   if (months < 6) return 0;
@@ -179,7 +181,8 @@ const T = {
   eligTitle:"Before you claim",
   elig:["You are not a Japanese citizen and you have left Japan (moved your address out).","You paid into the system for at least 6 months, but less than 10 years in total.","Claim within 2 years of leaving Japan. Late claims are refused.","Claiming erases all your Japanese pension periods. If your country has a social security agreement with Japan (for example the US, Germany, Australia, Brazil), those years could count toward a pension there. Check before you claim."],
   disclaimer:"This is an estimate. The Japan Pension Service calculates your final amount from your official record, which uses salary grades rather than your exact pay.",
-  source:"Source:", checked:"Figures checked November 2026 (FY2026 rates)."
+  source:"Source:", checked:"Figures checked November 2026 (FY2026 rates).",
+  fyOpt:"Apr {A} – Mar {B}", fyNote:"This calculator does not have the amounts for April {A} and later yet. If your last payment was in April {A} or later, choose the newest period above. The real refund may differ."
  },
  vi:{
   title:"Bạn sẽ nhận lại bao nhiêu tiền lương hưu khi rời Nhật Bản?",
@@ -201,7 +204,8 @@ const T = {
   eligTitle:"Trước khi nộp đơn",
   elig:["Bạn không có quốc tịch Nhật và đã rời Nhật (đã chuyển địa chỉ ra nước ngoài).","Bạn đã đóng ít nhất 6 tháng nhưng tổng cộng chưa đủ 10 năm.","Nộp đơn trong vòng 2 năm sau khi rời Nhật. Nộp trễ sẽ bị từ chối.","Khi nhận tiền rút một lần, toàn bộ thời gian tham gia ở Nhật trước đó sẽ không còn được tính. Nếu nước bạn có hiệp định an sinh xã hội với Nhật, bạn có thể cộng thời gian này vào lương hưu ở nước bạn, nhưng chỉ khi không rút một lần. Hãy kiểm tra trước khi nộp đơn."],
   disclaimer:"Đây là số tiền ước tính. Cơ quan Hưu trí Nhật Bản tính số tiền cuối cùng dựa trên hồ sơ chính thức, theo bậc lương chuẩn chứ không phải lương thực tế.",
-  source:"Nguồn:", checked:"Số liệu được kiểm tra vào tháng 11/2026 (mức năm tài chính 2026)."
+  source:"Nguồn:", checked:"Số liệu được kiểm tra vào tháng 11/2026 (mức năm tài chính 2026).",
+  fyOpt:"Tháng 4/{A} – tháng 3/{B}", fyNote:"Công cụ này chưa có số tiền từ tháng 4/{A} trở đi. Nếu bạn đóng phí lần cuối từ tháng 4/{A} trở đi, hãy chọn khoảng thời gian mới nhất ở trên. Số tiền thực tế có thể khác."
  },
  id:{
   title:"Berapa uang pensiun yang kembali saat Anda meninggalkan Jepang?",
@@ -223,7 +227,8 @@ const T = {
   eligTitle:"Sebelum mengajukan",
   elig:["Anda bukan warga negara Jepang dan sudah meninggalkan Jepang (sudah lapor pindah keluar dan tidak punya alamat di Jepang).","Anda membayar minimal 6 bulan, tetapi total kurang dari 10 tahun.","Ajukan dalam 2 tahun setelah meninggalkan Jepang. Pengajuan terlambat ditolak.","Setelah menerima pengembalian, seluruh masa kepesertaan Anda di Jepang dihapus. Jika negara Anda punya perjanjian jaminan sosial dengan Jepang, masa itu mungkin bisa dihitung untuk pensiun di negara Anda. Periksa dulu."],
   disclaimer:"Ini hanya perkiraan. Japan Pension Service menghitung jumlah akhir dari catatan resmi, yang memakai tingkat gaji standar, bukan gaji persis Anda.",
-  source:"Sumber:", checked:"Angka diperiksa November 2026 (tarif tahun fiskal 2026)."
+  source:"Sumber:", checked:"Angka diperiksa November 2026 (tarif tahun fiskal 2026).",
+  fyOpt:"April {A} – Maret {B}", fyNote:"Kalkulator ini belum memuat jumlah untuk April {A} dan seterusnya. Jika pembayaran terakhir Anda dilakukan pada April {A} atau sesudahnya, pilih periode terbaru di atas. Jumlah sebenarnya bisa berbeda."
  },
  ne:{
   title:"जापान छोड्दा तपाईंले कति पेन्सन फिर्ता पाउनुहुन्छ?",
@@ -245,7 +250,8 @@ const T = {
   eligTitle:"आवेदन दिनुअघि",
   elig:["तपाईं जापानी नागरिक हुनुहुन्न र जापान छोडिसक्नुभएको छ (ठेगाना बाहिर सारिसक्नुभएको)।","कम्तीमा ६ महिना तिर्नुभएको छ, तर जम्मा १० वर्ष पुगेको छैन।","जापान छोडेको २ वर्षभित्र आवेदन दिनुहोस्। ढिलो आवेदन अस्वीकार हुन्छ।","फिर्ता लिएपछि जापानमा तिरेका सबै अवधि पेन्सनको गणनाबाट हट्छन्। तपाईंको देशको जापानसँग सामाजिक सुरक्षा सम्झौता छ भने ती वर्षहरू त्यहाँको पेन्सनमा गनिन सक्छन्। पहिले जाँच गर्नुहोस्।"],
   disclaimer:"यो अनुमान मात्र हो। जापान पेन्सन सेवाले तपाईंको वास्तविक तलब होइन, मानक तलब तहमा आधारित आधिकारिक अभिलेखबाट अन्तिम रकम गणना गर्छ।",
-  source:"स्रोत:", checked:"नोभेम्बर २०२६ मा जाँच गरिएको (आर्थिक वर्ष २०२६ का दर)।"
+  source:"स्रोत:", checked:"नोभेम्बर २०२६ मा जाँच गरिएको (आर्थिक वर्ष २०२६ का दर)।",
+  fyOpt:"अप्रिल {A} – मार्च {B}", fyNote:"अप्रिल {A} देखि पछिको रकम यो उपकरणमा अझै समावेश गरिएको छैन। तपाईंले अन्तिम पटक अप्रिल {A} वा त्यसपछि शुल्क तिर्नुभएको हो भने माथिको सबैभन्दा नयाँ अवधि छान्नुहोस्। वास्तविक रकम फरक हुन सक्छ।"
  },
  my:{
   title:"ဂျပန်မှ ထွက်ခွာသည့်အခါ ပင်စင်ငွေ ဘယ်လောက် ပြန်ရမလဲ။",
@@ -267,7 +273,8 @@ const T = {
   eligTitle:"မလျှောက်ထားမီ",
   elig:["သင်သည် ဂျပန်နိုင်ငံသား မဟုတ်ဘဲ ဂျပန်မှ ထွက်ခွာပြီး ဖြစ်သည် (ဂျပန်ရှိ နေထိုင်ရာလိပ်စာ ပြောင်းရွှေ့ထွက်ခွာကြောင်း တင်ပြီး)။","အနည်းဆုံး ၆ လ ပေးသွင်းခဲ့ပြီး စုစုပေါင်း ၁၀ နှစ် မပြည့်သေးပါ။","ဂျပန်မှ ထွက်ခွာပြီး ၂ နှစ်အတွင်း လျှောက်ထားပါ။ နောက်ကျပါက လက်မခံပါ။","ငွေထုတ်ယူပြီးပါက ဂျပန်ရှိ အသင်းဝင်ကာလအားလုံး ပျက်ပြယ်ပါမည်။ သင့်နိုင်ငံသည် ဂျပန်နှင့် လူမှုဖူလုံရေးသဘောတူညီချက် ရှိပါက ထိုနှစ်များကို သင့်နိုင်ငံ၏ ပင်စင်တွင် ထည့်တွက်နိုင်ပါသည်။ ကြိုတင်စစ်ဆေးပါ။"],
   disclaimer:"ဤပမာဏသည် ခန့်မှန်းချက်သာ ဖြစ်ပါသည်။ ဂျပန်ပင်စင်ဝန်ဆောင်မှုက သင့်အမှန်တကယ်လစာ မဟုတ်ဘဲ စံလစာအဆင့်ဖြင့် မှတ်တမ်းတင်ထားသော တရားဝင်မှတ်တမ်းမှ နောက်ဆုံးပမာဏကို တွက်ချက်ပါသည်။",
-  source:"ရင်းမြစ်:", checked:"၂၀၂၆ နိုဝင်ဘာလတွင် စစ်ဆေးထားသည် (၂၀၂၆ ဘဏ္ဍာနှစ် နှုန်းများ)။"
+  source:"ရင်းမြစ်:", checked:"၂၀၂၆ နိုဝင်ဘာလတွင် စစ်ဆေးထားသည် (၂၀၂၆ ဘဏ္ဍာနှစ် နှုန်းများ)။",
+  fyOpt:"{A} ဧပြီလ – {B} မတ်လ", fyNote:"{A} ဧပြီလမှစ၍ ပမာဏများကို ဤတွက်စက်တွင် မထည့်သွင်းရသေးပါ။ နောက်ဆုံး ကြေးပေးသွင်းခဲ့သည်မှာ {A} ဧပြီလ သို့မဟုတ် ၎င်းနောက်ပိုင်းဖြစ်လျှင် အပေါ်ရှိ အသစ်ဆုံးကာလကို ရွေးပါ။ အမှန်တကယ် ရရှိမည့်ငွေ ကွာခြားနိုင်ပါသည်။"
  },
  ja:{
   title:"帰国するとき、年金はいくら戻ってくる？",
@@ -289,7 +296,8 @@ const T = {
   eligTitle:"請求する前に",
   elig:["日本国籍がなく、日本を出国している（住民票を転出済み）。","加入期間が6か月以上、10年未満。","出国後2年以内に請求する。期限を過ぎると受け取れません。","受け取ると日本の加入期間はすべて消えます。社会保障協定の相手国（アメリカ、ドイツ、オーストラリア、ブラジルなど）では、年金の通算に使えた可能性があります。事前に確認してください。"],
   disclaimer:"表示額は目安です。実際の支給額は、日本年金機構が実際の給与ではなく標準報酬の等級で記録した公式の加入記録から計算します。",
-  source:"出典：", checked:"2026年11月に確認（2026年度の数値）。"
+  source:"出典：", checked:"2026年11月に確認（2026年度の数値）。",
+  fyOpt:"{A}年4月〜{B}年3月", fyNote:"{A}年4月以降の金額は、まだこの計算ツールに反映されていません。最後の納付が{A}年4月以降の場合は、上の一番新しい期間を選んでください。表示される金額は、実際の金額と違うことがあります。"
  }
 };
 
@@ -308,6 +316,12 @@ function render(){
   $("kosei-fields").style.display = mode==="kosei"?"flex":"none";
   $("kokumin-fields").style.display = mode==="kokumin"?"flex":"none";
   $("elig").innerHTML = t.elig.map(x=>"<li>"+x+"</li>").join("");
+  const sel=$("fy"), keep=sel.value||String(LATEST_FY);
+  sel.innerHTML = FYS.map(y=>`<option value="${y}">${t.fyOpt.replace("{A}",localDigits(y,lang)).replace("{B}",localDigits(y+1,lang))}</option>`).join("");
+  sel.value = keep;
+  const late = NOW_FY > LATEST_FY;
+  $("fy-note").hidden = !late;
+  $("fy-note").textContent = late ? t.fyNote.split("{A}").join(localDigits(LATEST_FY+1,lang)) : "";
 
   const months = +(mode==="kosei"?$("months").value:$("nmonths").value)||0;
   const warn=$("warn"); warn.style.display="none";

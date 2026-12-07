@@ -10,6 +10,10 @@ BASE = "https://japan-toolkit.github.io"
 ISSUES = "https://github.com/japan-toolkit/japan-toolkit.github.io/issues/new"
 LANGS = ["vi", "ne", "id", "my", "en", "ja"]
 LANG_NAMES = {"vi": "Tiếng Việt", "ne": "नेपाली", "id": "Bahasa Indonesia", "my": "မြန်မာ", "en": "English", "ja": "日本語"}
+# Screen-reader name of the language picker on tool pages: the page language, then "Language" so a visitor
+# who landed on a page they cannot read still finds the switcher.
+PICKER_LABEL = {"vi": "Ngôn ngữ / Language", "ne": "भाषा / Language", "id": "Bahasa / Language",
+                "my": "ဘာသာစကား / Language", "en": "Language", "ja": "言語 / Language"}
 TOOLS = ["takehome", "nenkin-refund", "leaving-japan", "resident-tax", "payslip", "kanji-work", "kanji-grade"]
 
 # Google Search Console: the owner pastes the code from the "HTML tag" method into this file
@@ -113,11 +117,15 @@ def build_tool(tool):
     body, n1 = re.subn(r'try\{\s*const s=localStorage\.getItem\("\w+-lang"\); if\(T\[s\]\) lang=s;\s*\}catch\(e\)\{\}', "lang=window.__LANG;", body)
     body, n2 = re.subn(r'\$\("lang"\)\.addEventListener\("change",e=>\{', f'$("lang").addEventListener("change",e=>{{location.href="../../"+e.target.value+"/{tool}/";return;', body)
     body, n3 = re.subn(r'<div class="brand">Japan Practical Toolkit</div>', '<a class="brand" href="../" style="text-decoration:none">Japan Practical Toolkit</a>', body)
-    assert (n1, n2, n3) == (1, 1, 1), (tool, n1, n2, n3)
+    # Language picker: each option names its own language (lang=…) so screen readers use the right voice.
+    body, n4 = re.subn(r'<option value="(vi|ne|id|my|en|ja)">', r'<option value="\1" lang="\1">', body)
+    assert (n1, n2, n3, n4) == (1, 1, 1, 6), (tool, n1, n2, n3, n4)
     for lang in LANGS:
         m = meta[lang]
+        body_l, n5 = re.subn(r'<select id="lang" aria-label="Language">', f'<select id="lang" aria-label="{PICKER_LABEL[lang]}">', body)
+        assert n5 == 1, (tool, lang, n5)
         page = (head(lang, f'{m["title"]} | Japan Practical Toolkit', m["lede"], f"{tool}/", top)
-                + f'<body><script>window.__LANG="{lang}";</script><main>' + body + faq_html(tool, lang) + "</main>" + nav(lang, tool) + "</body></html>")
+                + f'<body><script>window.__LANG="{lang}";</script><main>' + body_l + faq_html(tool, lang) + "</main>" + nav(lang, tool) + "</body></html>")
         d = OUT / lang / tool
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(page)

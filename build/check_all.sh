@@ -10,11 +10,13 @@ step "calculator tests";      for t in tools/*/test_*.js; do echo "$t"; node "$t
 step "Python tool tests";     for t in build/test_*.py; do echo "$t"; python3 -I "$t" >/dev/null; done
 step "check script test";     node build/test_check_pages.js
 step "live-diff script test"; node build/test_diff_live.js
+step "untranslated script test"; node build/test_check_untranslated.js
 step "term check";            python3 build/check_terms.py
 step "stale translations";    python3 build/check_stale.py
 step "official sources";      python3 build/check_sources.py
 step "links / hreflang";      python3 build/check_links.py dist
 step "pages at 390px";        node build/check_pages.js dist
+step "untranslated English";  node build/check_untranslated.js dist
 step "takehome year switch";  node build/test_takehome_year.js dist
 step "nenkin-refund FY list";  node build/test_nenkin_fy.js dist
 if [ -n "$AXE" ]; then step "accessibility"; node build/check_a11y.js dist "$AXE"; else step "accessibility: skipped (set AXE=...)"; fi

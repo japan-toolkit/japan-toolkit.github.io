@@ -1,0 +1,23 @@
+{
+  "exact": {
+    "Japan Practical Toolkit": "site name (brand), same in every language",
+    "Tiếng Việt": "language picker: each language is named in itself",
+    "Bahasa Indonesia": "language picker: each language is named in itself",
+    "厚生年金 · Kōsei Nenkin": "tab name: kanji + romaji, readable in every language",
+    "国民年金 · Kokumin Nenkin": "tab name: kanji + romaji, readable in every language",
+    "Japan Pension Service (日本年金機構)": "source link: official English name + Japanese name (idea: ja page could show 日本年金機構 only)",
+    "協会けんぽ (Japan Health Insurance Association)": "source link: official English name + Japanese name (idea: ja page could show 全国健康保険協会 only)",
+    "Kanji data:": "KANJIDIC2 credit kept in its original English form (licence notice)",
+    "KANJIDIC2": "KANJIDIC2 credit (licence notice)",
+    "by the": "KANJIDIC2 credit (licence notice)",
+    "Electronic Dictionary Research and Development Group": "KANJIDIC2 credit (licence notice)",
+    ", used under": "KANJIDIC2 credit (licence notice)",
+    "its licence": "KANJIDIC2 credit (licence notice)",
+    "CC BY-SA 4.0": "KANJIDIC2 credit (licence notice)",
+    "). The kanji data on this page is shared under the same licence.": "KANJIDIC2 credit (licence notice)"
+  },
+  "patterns": {
+    "^[A-Z][a-z]+ [\\u4e00-\\u9fff]+ \\(\\d+\\.\\d+%\\)$": "prefecture list: romanized name + kanji + rate, readable in every language",
+    "^\\(KANJIDIC2 \\d{4}-\\d+, \\d{4}-\\d{2}-\\d{2}\\)$": "KANJIDIC2 version + date"
+  }
+}

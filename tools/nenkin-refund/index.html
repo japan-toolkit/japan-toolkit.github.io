@@ -121,7 +121,7 @@ ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 
   <div class="foot">
     <span data-i="disclaimer"></span>
-    <span><span data-i="source"></span> <a href="https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/dattai-ichiji/20150406.html" target="_blank" rel="noopener">Japan Pension Service (日本年金機構)</a> · <span data-i="checked"></span></span>
+    <span><span data-i="source"></span> <a href="https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/dattai-ichiji/20150406.html" target="_blank" rel="noopener" id="src-org">Japan Pension Service (日本年金機構)</a> · <span data-i="checked"></span></span>
   </div>
 </div>
 
@@ -296,7 +296,7 @@ const T = {
   eligTitle:"請求する前に",
   elig:["日本国籍がなく、日本を出国している（住民票を転出済み）。","加入期間が6か月以上、10年未満。","出国後2年以内に請求する。期限を過ぎると受け取れません。","受け取ると日本の加入期間はすべて消えます。社会保障協定の相手国（アメリカ、ドイツ、オーストラリア、ブラジルなど）では、年金の通算に使えた可能性があります。事前に確認してください。"],
   disclaimer:"表示額は目安です。実際の支給額は、日本年金機構が実際の給与ではなく標準報酬の等級で記録した公式の加入記録から計算します。",
-  source:"出典：", checked:"2026年11月に確認（2026年度の数値）。",
+  source:"出典：", srcOrg:"日本年金機構", checked:"2026年11月に確認（2026年度の数値）。",
   fyOpt:"{A}年4月〜{B}年3月", fyNote:"{A}年4月以降の金額は、まだこの計算ツールに反映されていません。最後の納付が{A}年4月以降の場合は、上の一番新しい期間を選んでください。表示される金額は、実際の金額と違うことがあります。"
  }
 };
@@ -310,6 +310,7 @@ function render(){
   const t=T[lang];
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(el=>{el.textContent=t[el.dataset.i];});
+  $("src-org").textContent=t.srcOrg||"Japan Pension Service (日本年金機構)";
   $("lang").value=lang;
   $("tab-k").setAttribute("aria-pressed", mode==="kosei");
   $("tab-n").setAttribute("aria-pressed", mode==="kokumin");

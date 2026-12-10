@@ -5,6 +5,10 @@
 // same tool (≥ 2 Latin words or ≥ 8 Latin letters), or, on ne/my pages, when it is a run of ≥ 3 English words.
 // Allowed English is listed in build/untranslated_ok.json: { "exact": {text: reason}, "patterns": {regex: reason} }.
 // The site name 'Japan Practical Toolkit' is ignored inside longer text.
+// Text whose nearest lang attribute (below <html>) is English, e.g. <span lang="en">, is intentional English and skipped.
+// After the first screen, the screen states in build/untranslated_states.json are read too (results after typing
+// numbers, other tabs, quiz answers and the result screen): each state starts from a fresh page and runs the same steps
+// on the English page and on each translated page; the translated page is compared with the English page in that state.
 // Exit 0 = nothing found, 2 = untranslated text found (listed), 1 = a page could not be read.
 // usage: node build/check_untranslated.js dist
 const { chromium } = require('playwright');
@@ -15,6 +19,8 @@ const base = path.resolve(root);
 const okFile = process.env.UNTRANSLATED_OK || path.join(__dirname, 'untranslated_ok.json');
 const OKJ = fs.existsSync(okFile) ? JSON.parse(fs.readFileSync(okFile, 'utf8')) : {};
 const OK_EXACT = OKJ.exact || {}, OK_PAT = Object.keys(OKJ.patterns || {}).map(r => new RegExp(r, 'u'));
+const statesFile = process.env.UNTRANSLATED_STATES || path.join(__dirname, 'untranslated_states.json');
+const STATES = fs.existsSync(statesFile) ? JSON.parse(fs.readFileSync(statesFile, 'utf8')) : {};
 const allowed = s => OK_EXACT[s] !== undefined || OK_PAT.some(r => r.test(s));
 const BRAND = /\s*\|?\s*Japan Practical Toolkit\s*/g;   // the site name may appear inside translated text
 const LANGS = ['vi', 'ne', 'id', 'my', 'ja'];
@@ -41,18 +47,49 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
 const latinWords = s => (s.match(/[A-Za-z][A-Za-z'’-]*/g) || []);
 const englishish = s => { const w = latinWords(s); return w.length >= 2 || w.join('').length >= 8; };
 
-async function texts(ctx, url) {
+async function runSteps(p, steps) {
+  for (const st of steps) {
+    const [op, sel, val] = st;
+    if (op === 'repeat') {
+      for (let i = 0; i < sel; i++) {
+        if (!(await p.locator(val[0][1]).count())) break;
+        const e = await runSteps(p, val); if (e) return e;
+      }
+      continue;
+    }
+    const el = p.locator(sel).first();   // a locator, not a handle: pages re-render their controls
+    if (!(await el.count())) return `element not found: ${sel}`;
+    try {
+      if (op === 'fill') await el.fill(String(val));
+      else if (op === 'check') await el.check();
+      else if (op === 'click') await el.click();
+      else if (op === 'select') await el.selectOption(String(val));
+      else return `unknown step: ${op}`;
+    } catch (e) { return `step ${op} ${sel} failed: ${e.message.split('\n')[0]}`; }
+    await p.waitForTimeout(30);
+  }
+  return null;
+}
+
+async function texts(ctx, url, steps) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   const r = await p.goto(url, { waitUntil: 'load' });
   if (!r || r.status() !== 200) { await p.close(); return { err: 'status ' + (r && r.status()) }; }
   await p.waitForTimeout(150);
+  if (steps) {
+    const e = await runSteps(p, steps);
+    if (e) { await p.close(); return { err: e }; }
+    await p.waitForTimeout(100);
+  }
   const out = await p.evaluate(() => {
     const res = [];
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {
       const tag = n.parentElement && n.parentElement.closest('script,style,noscript,code,[translate=no],[data-untranslated-ok]');
-      if (!tag) res.push(n.nodeValue);
+      const L = n.parentElement && n.parentElement.closest('[lang]');
+      const en = L && L !== document.documentElement && /^en\b/i.test(L.getAttribute('lang'));
+      if (!tag && !en) res.push(n.nodeValue);
     }
     for (const el of document.body.querySelectorAll('[placeholder],[aria-label],[title],[alt]')) {
       for (const a of ['placeholder', 'aria-label', 'title', 'alt']) if (el.hasAttribute(a)) res.push(el.getAttribute(a));
@@ -72,26 +109,34 @@ server.listen(0, '127.0.0.1', async () => {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   let found = 0, broken = 0, checked = 0;
+  let states = 0;
+  for (const tool of Object.keys(STATES)) if (!tool.startsWith('_') && !pages[tool]) { console.log(`untranslated_states.json: no page for tool '${tool}'`); broken++; }
   for (const [tool, enUrl] of Object.entries(pages)) {
-    const en = await texts(ctx, origin + enUrl);
-    if (en.err) { console.log(`${enUrl}: cannot read (${en.err})`); broken++; continue; }
-    const enSet = new Set(en.list.filter(englishish));
-    for (const L of LANGS) {
-      const u = `/${L}/${tool}/`;
-      if (!fs.existsSync(path.join(base, L, tool, 'index.html'))) { console.log(`${u}: missing page`); broken++; continue; }
-      const t = await texts(ctx, origin + u);
-      if (t.err) { console.log(`${u}: cannot read (${t.err})`); broken++; continue; }
-      checked++;
-      for (const s of t.list) {
-        if (allowed(s)) continue;
-        let why = null;
-        if (enSet.has(s)) why = 'same as the English page';
-        else if ((L === 'ne' || L === 'my') && /[A-Za-z]+(?:[ ,.'’-]+[A-Za-z]+){2,}/.test(s.replace(/https?:\/\/\S+/g, '').replace(BRAND, ' '))) why = '3+ English words';
-        if (why) { console.log(`${u}: ${why}: "${s.length > 120 ? s.slice(0, 117) + '…' : s}"`); found++; }
+    const seen = {};   // per page: strings already reported, so a string seen in several states is listed once
+    for (const st of [{ name: 'first screen', steps: null }].concat(STATES[tool] || [])) {
+      const where = st.steps ? ` [${st.name}]` : '';
+      const en = await texts(ctx, origin + enUrl, st.steps);
+      if (en.err) { console.log(`${enUrl}${where}: cannot read (${en.err})`); broken++; continue; }
+      if (st.steps) states++;
+      const enSet = new Set(en.list.filter(englishish));
+      for (const L of LANGS) {
+        const u = `/${L}/${tool}/`;
+        if (!fs.existsSync(path.join(base, L, tool, 'index.html'))) { if (!st.steps) { console.log(`${u}: missing page`); broken++; } continue; }
+        const t = await texts(ctx, origin + u, st.steps);
+        if (t.err) { console.log(`${u}${where}: cannot read (${t.err})`); broken++; continue; }
+        if (!st.steps) checked++;
+        seen[u] = seen[u] || new Set();
+        for (const s of t.list) {
+          if (allowed(s) || seen[u].has(s)) continue;
+          let why = null;
+          if (enSet.has(s)) why = 'same as the English page';
+          else if ((L === 'ne' || L === 'my') && /[A-Za-z]+(?:[ ,.'’-]+[A-Za-z]+){2,}/.test(s.replace(/https?:\/\/\S+/g, '').replace(BRAND, ' '))) why = '3+ English words';
+          if (why) { seen[u].add(s); console.log(`${u}${where}: ${why}: "${s.length > 120 ? s.slice(0, 117) + '…' : s}"`); found++; }
+        }
       }
     }
   }
-  console.log(`${checked} translated pages checked: ${found} untranslated strings, ${broken} pages not readable`);
+  console.log(`${checked} translated pages checked (+ ${states} screen states): ${found} untranslated strings, ${broken} pages not readable`);
   await b.close(); server.close();
   process.exit(broken || !checked ? 1 : found ? 2 : 0);
 });

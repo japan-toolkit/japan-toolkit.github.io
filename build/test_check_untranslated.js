@@ -6,7 +6,11 @@ const ok = (c, m) => { if (!c) { fails++; console.log('FAIL: ' + m); } };
 const LANGS = ['en', 'vi', 'ne', 'id', 'my', 'ja'];
 const OKFILE = path.join(os.tmpdir(), 'untr-ok-' + process.pid + '.json');
 fs.writeFileSync(OKFILE, JSON.stringify({ exact: { 'Japan Practical Toolkit': 'brand' }, patterns: { '^Tokyo [\\u4e00-\\u9fff]+$': 'place' } }));
-const EN = { h: 'Your take-home pay', tab: 'Hidden tab text here', js: 'Written by script', ph: 'Enter amount', opt: 'Apr 2026 – Mar 2027' };
+const EN = { h: 'Your take-home pay', tab: 'Hidden tab text here', js: 'Written by script', ph: 'Enter amount', opt: 'Apr 2026 – Mar 2027', after: 'Shown after clicking' };
+const STFILE = path.join(os.tmpdir(), 'untr-st-' + process.pid + '.json');
+const NOSTATES = path.join(os.tmpdir(), 'untr-none-' + process.pid + '.json');   // does not exist → no states
+const states = obj => { fs.writeFileSync(STFILE, JSON.stringify(obj)); return STFILE; };
+const GO = { tool: [{ name: 'go', steps: [['fill', '#n', '5'], ['click', '#go']] }] };
 function site(pages, skip = []) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'untr-'));
   for (const L of LANGS) {
@@ -14,16 +18,16 @@ function site(pages, skip = []) {
     const t = Object.assign({}, pages[L] || {});
     const html = `<!doctype html><html lang="${L}"><head><meta charset="utf-8"><title>${t.title || 'x'} | Japan Practical Toolkit</title></head><body>
 <div class="brand">Japan Practical Toolkit</div><h1>${t.h}</h1><div hidden>${t.tab}</div><details><summary>q</summary>${t.det || ''}</details>
-<input placeholder="${t.ph}"><select><option>${t.opt}</option><option>Tokyo 東京</option></select><p id="j"></p><code>English code ok here</code>
-<script>document.getElementById('j').textContent=${JSON.stringify(t.js)};${t.err ? 'null.x;' : ''}</script></body></html>`;
+<input placeholder="${t.ph}"><input id="n"><button id="go">b</button><p id="j2"></p><span lang="en">Same English meaning words</span><select><option>${t.opt}</option><option>Tokyo 東京</option></select><p id="j"></p><code>English code ok here</code>
+<script>document.getElementById('j').textContent=${JSON.stringify(t.js)};document.getElementById('go').onclick=()=>{document.getElementById('j2').textContent=${JSON.stringify(t.after)}+' '+document.getElementById('n').value;};${t.err ? 'null.x;' : ''}</script></body></html>`;
     fs.mkdirSync(path.join(d, L, 'tool'), { recursive: true });
     fs.writeFileSync(path.join(d, L, 'tool', 'index.html'), html);
   }
   return d;
 }
-const tr = (L, over = {}) => Object.assign({ h: L + ' heading', tab: L + ' tab', js: L + ' script', ph: L + ' ph', opt: L + ' period', title: L + ' title' }, over);
+const tr = (L, over = {}) => Object.assign({ h: L + ' heading', tab: L + ' tab', js: L + ' script', ph: L + ' ph', opt: L + ' period', title: L + ' title', after: L + ' after' }, over);
 const good = Object.fromEntries(LANGS.map(L => [L, L === 'en' ? Object.assign({ title: 'Take-home pay' }, EN) : tr(L)]));
-function run(d) { const r = spawnSync('node', [CHECK, d], { encoding: 'utf8', env: Object.assign({}, process.env, { UNTRANSLATED_OK: OKFILE }) }); return { code: r.status, out: r.stdout + r.stderr }; }
+function run(d, st = NOSTATES) { const r = spawnSync('node', [CHECK, d], { encoding: 'utf8', env: Object.assign({}, process.env, { UNTRANSLATED_OK: OKFILE, UNTRANSLATED_STATES: st }) }); return { code: r.status, out: r.stdout + r.stderr }; }
 
 let r = run(site(good));
 ok(r.code === 0, 'clean site → exit 0 (got ' + r.code + ')\n' + r.out);
@@ -50,6 +54,25 @@ r = run(site(Object.assign({}, good, { id: tr('id', { err: true }) })));
 ok(r.code === 1 && r.out.includes('cannot read'), 'JS error on a page → exit 1');
 r = run(fs.mkdtempSync(path.join(os.tmpdir(), 'untr-empty-')));
 ok(r.code === 1, 'empty dist → exit 1');
-fs.unlinkSync(OKFILE);
-console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 13 checks passed');
+// screen states (build/untranslated_states.json)
+const after = Object.assign({}, good, { vi: tr('vi', { after: EN.after }) });
+r = run(site(after));
+ok(r.code === 0, 'English shown only after a click, no states → not seen, exit 0 (got ' + r.code + ')\n' + r.out);
+r = run(site(after), states(GO));
+ok(r.code === 2 && r.out.includes('/vi/tool/ [go]: same as the English page: "Shown after clicking 5"'), 'English shown after fill + click → exit 2 + listed with the state name (got ' + r.code + ')\n' + r.out);
+r = run(site(good), states(GO));
+ok(r.code === 0 && r.out.includes('+ 1 screen states'), 'clean site with a state → exit 0, state counted (got ' + r.code + ')\n' + r.out);
+r = run(site(good), states({ tool: [{ name: 'x', steps: [['click', '#nope']] }] }));
+ok(r.code === 1 && r.out.includes('element not found: #nope'), 'state with a missing element → exit 1 (got ' + r.code + ')\n' + r.out);
+r = run(site(good), states({ tool: [{ name: 'x', steps: [['repeat', 3, [['click', '#nope'], ['click', '#go']]]] }] }));
+ok(r.code === 0, 'repeat stops quietly when its first element is gone → exit 0 (got ' + r.code + ')\n' + r.out);
+r = run(site(good), states({ other: [{ name: 'x', steps: [] }] }));
+ok(r.code === 1 && r.out.includes("no page for tool 'other'"), 'state for a tool that does not exist → exit 1 (got ' + r.code + ')\n' + r.out);
+const enTwice = Object.assign({}, good, { vi: tr('vi', { after: EN.after }) });
+r = run(site(enTwice), states({ tool: [{ name: 'a', steps: [['click', '#go']] }, { name: 'b', steps: [['click', '#go']] }] }));
+ok(r.code === 2 && (r.out.match(/Shown after clicking/g) || []).length === 1, 'same string in two states → listed once (got ' + r.code + ')\n' + r.out);
+// text inside lang="en" (below <html>) is intentional English: the span above is identical on every page and never flagged
+ok(!run(site(good)).out.includes('Same English meaning words'), 'lang="en" text is skipped');
+fs.unlinkSync(OKFILE); if (fs.existsSync(STFILE)) fs.unlinkSync(STFILE);
+console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 21 checks passed');
 process.exit(fails ? 1 : 0);

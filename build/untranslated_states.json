@@ -1,0 +1,39 @@
+{
+  "_about": "Screen states read by build/check_untranslated.js after the first screen. Each state starts from a freshly loaded page and runs its steps on the English page and on every translated page. Steps: [\"fill\", sel, value] / [\"check\", sel] / [\"click\", sel] / [\"select\", sel, value] / [\"repeat\", n, [steps]] (stops early when the first step's element is gone). A missing element outside repeat = the state is broken (exit 1), so states cannot rot silently.",
+  "takehome": [
+    {"name": "bonus, age 40-64, resident tax, 2027", "steps": [["fill", "#bonus", "500000"], ["check", "#age40"], ["fill", "#jumin", "8000"], ["click", "#y2027"]]},
+    {"name": "bonus over 10x last month (special method)", "steps": [["fill", "#pay", "100000"], ["fill", "#bonus", "3000000"]]},
+    {"name": "pay 0", "steps": [["fill", "#pay", "0"]]},
+    {"name": "high pay, 3 dependants, Okinawa", "steps": [["fill", "#pay", "1500000"], ["select", "#deps", "3"], ["select", "#pref", "沖縄"]]}
+  ],
+  "nenkin-refund": [
+    {"name": "under 6 months", "steps": [["fill", "#months", "3"]]},
+    {"name": "120 months or more", "steps": [["fill", "#months", "130"]]},
+    {"name": "last month before April 2021, bonus", "steps": [["check", "#before2021"], ["fill", "#bonus", "300000"], ["fill", "#months", "70"]]},
+    {"name": "National Pension tab", "steps": [["click", "#tab-n"], ["fill", "#nmonths", "40"]]},
+    {"name": "National Pension tab, under 6 months", "steps": [["click", "#tab-n"], ["fill", "#nmonths", "2"]]}
+  ],
+  "payslip": [
+    {"name": "age 40-64 with no care insurance", "steps": [["check", "#age40"]]},
+    {"name": "care insurance under 40, health too high, pension 0", "steps": [["fill", "#in-kaigo", "2000"], ["fill", "#in-health", "40000"], ["fill", "#in-pension", "0"]]},
+    {"name": "low values", "steps": [["fill", "#in-health", "1000"], ["fill", "#in-koyo", "100"], ["fill", "#in-kodomo", "10"]]}
+  ],
+  "resident-tax": [
+    {"name": "June-December, pay slips", "steps": [["click", "button[data-g=when][data-v=w2]"], ["click", "button[data-g=how][data-v=h2]"]]},
+    {"name": "June-December, not sure", "steps": [["click", "button[data-g=when][data-v=w2]"], ["click", "button[data-g=how][data-v=h3]"]]},
+    {"name": "January-May, pay slips", "steps": [["click", "button[data-g=how][data-v=h2]"]]}
+  ],
+  "leaving-japan": [
+    {"name": "two items checked", "steps": [["check", "#s0"], ["check", "#s1"]]}
+  ],
+  "kanji-work": [
+    {"name": "meaning: first answer", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["click", "[data-opt='0']"]]},
+    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]], ["click", "[data-opt='0']"]]},
+    {"name": "reading: whole round to the result", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]]]}
+  ],
+  "kanji-grade": [
+    {"name": "meaning: first answer", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["click", "[data-opt='0']"]]},
+    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]], ["click", "[data-opt='0']"]]},
+    {"name": "reading: whole round to the result", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]]]}
+  ]
+}

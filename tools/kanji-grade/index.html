@@ -149,7 +149,7 @@ function renderSetup(){
 }
 function detail(row){
   const t=T[lang];
-  return `<span lang="ja">${esc(t.on)}: ${esc(row[3].join("、")||"—")} / ${esc(t.kun)}: ${esc(row[4].map(showReading).join("、")||"—")}</span><br><span lang="en">${esc(showMeaning(row))}</span>${lang==="vi"?` · <span>${esc(showViet(row))}</span>`:""} · <span>${esc(fmt(t.strokes,{n:row[2]}))}</span>`;
+  return `${esc(t.on)}: <span lang="ja">${esc(row[3].join("、")||"—")}</span> / ${esc(t.kun)}: <span lang="ja">${esc(row[4].map(showReading).join("、")||"—")}</span><br><span lang="en">${esc(showMeaning(row))}</span>${lang==="vi"?` · <span>${esc(showViet(row))}</span>`:""} · <span>${esc(fmt(t.strokes,{n:row[2]}))}</span>`;
 }
 function renderQuiz(){
   const t=T[lang], q=$("quiz");

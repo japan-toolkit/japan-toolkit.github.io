@@ -81,6 +81,15 @@ check("insurance.js national rates read as %", NAT == {"kaigo": 1.62, "kodomo": 
 page = table + "\n介護保険料率（40歳から64歳）は全国一律で１．６２％です。\n子ども・子育て支援金率は0.23％（全国一律）"
 code, out = run(page)
 check("national identical → exit 0", code == 0 and "介護保険料率: 1.62% (identical)" in out and "子ども・子育て支援金率: 0.23% (identical)" in out)
+# the r08 page form (2026-12-14): 支援金 and 介護 rates written in brackets right after the label
+r08 = ("40歳から64歳までの方（介護保険第2号被保険者）は、上記「健康保険料率」と「子ども・子育て支援金（0.23％）」に全国一律の介護保険料率（1.62％）が加わります。\n"
+       "令和8年4月分（5月納付分）からは、これに全国一律の子ども・子育て支援金（0.23％）が加わります。")
+code, out = run(table + "\n" + r08)
+check("r08 bracket form → both read, exit 0", code == 0 and "介護保険料率: 1.62% (identical)" in out and "子ども・子育て支援金率: 0.23% (identical)" in out and "NOT READ" not in out)
+code, out = run(table + "\n" + r08.replace("0.23", "0.31"))
+check("r08 bracket form, 支援金 changed → exit 2", code == 2 and "CHANGED 子ども・子育て支援金率: 0.23% -> 0.31%" in out)
+r, p = cr.parse_national("子ども・子育て支援金は令和8年4月分から")
+check("支援金 with a date but no rate → not read", "kodomo" not in r and not p)
 code, out = run(table)
 check("national not in text → NOT READ, exit 0", code == 0 and out.count("NOT READ") == 2)
 code, out = run(page.replace("１．６２", "1.59"))

@@ -32,7 +32,9 @@ PAIR = re.compile(r"(" + NAME + r")(?:都|府|県|支部)*(?:(?!" + NAME + r")[^
 # (the 支援金 label may stand without 率: the r08 page writes 子ども・子育て支援金（0.23％）)
 # non-digit characters, then the rate. Ranges keep a
 # year, a prefecture rate or an amount from being taken.
-PAREN = r"(?:\([^()]{0,20}\))?"  # optional short note after the label, e.g. (40歳から64歳) — NFKC turns （） into ()
+# The note must not be the rate itself: in「子ども・子育て支援金（0.23％）」に…介護保険料率（1.62％）the bracket is the rate,
+# and taking it as a note skipped 0.23 and reached the next rate (out of range → NOT READ; 2026-12-15).
+PAREN = r"(?:\((?!\s*\d+(?:\.\d+)?\s*%\s*\))[^()]{0,20}\))?"  # optional short note after the label, e.g. (40歳から64歳) — NFKC turns （） into ()
 NATIONAL = {
     "kaigo": ("介護保険料率", re.compile(r"介護保険(?:料率|料|の保険料率)" + PAREN + r"[^\d]{0,20}?(\d\.\d{1,3})\s*%"), 0.5, 3.0),
     "kodomo": ("子ども・子育て支援金率", re.compile(r"(?:子ども・子育て支援金|支援金)(?:率|の率)?" + PAREN + r"[^\d]{0,20}?(\d\.\d{1,3})\s*%"), 0.05, 1.0),

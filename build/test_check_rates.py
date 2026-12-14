@@ -88,6 +88,15 @@ code, out = run(table + "\n" + r08)
 check("r08 bracket form → both read, exit 0", code == 0 and "介護保険料率: 1.62% (identical)" in out and "子ども・子育て支援金率: 0.23% (identical)" in out and "NOT READ" not in out)
 code, out = run(table + "\n" + r08.replace("0.23", "0.31"))
 check("r08 bracket form, 支援金 changed → exit 2", code == 2 and "CHANGED 子ども・子育て支援金率: 0.23% -> 0.31%" in out)
+# 2026-12-15: the first r08 sentence alone (a stored copy of the page showed only this one) — the bracket right after
+# 支援金 is the rate, not a note; before the fix it was skipped and 子ども・子育て支援金率 was NOT READ
+first = r08.split("\n")[0]
+code, out = run(table + "\n" + first)
+check("r08 first sentence only → both read, exit 0", code == 0 and "子ども・子育て支援金率: 0.23% (identical)" in out and "介護保険料率: 1.62% (identical)" in out and "NOT READ" not in out)
+code, out = run(table + "\n" + first.replace("0.23", "0.31"))
+check("r08 first sentence, 支援金 changed → exit 2", code == 2 and "CHANGED 子ども・子育て支援金率: 0.23% -> 0.31%" in out)
+r, p = cr.parse_national("介護保険料率（40歳から64歳）は1.62％、子ども・子育て支援金（全国一律）0.23％")
+check("a note in brackets is still skipped", r == {"kaigo": 1.62, "kodomo": 0.23} and not p)
 r, p = cr.parse_national("子ども・子育て支援金は令和8年4月分から")
 check("支援金 with a date but no rate → not read", "kodomo" not in r and not p)
 code, out = run(table)

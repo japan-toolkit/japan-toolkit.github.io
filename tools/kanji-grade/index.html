@@ -147,9 +147,11 @@ function renderSetup(){
   const ml=missList(); $("review").hidden=!ml.length; $("review").textContent=fmt(t.review,{n:ml.length});
   $("modes").innerHTML=Object.keys(t.modes).map(k=>`<button type="button" data-mode="${k}" aria-pressed="${mode===k}">${esc(t.modes[k][0])}<small>${esc(t.modes[k][1])}</small></button>`).join("");
 }
+// A label such as ne 'ओन (音)' holds a kanji: mark it lang="ja" so screen readers read it in a Japanese voice (no visible change).
+function jaMark(s){const e=esc(s);return lang==="ja"?e:e.replace(/[\u3400-\u9fff]+/g,m=>`<span lang="ja">${m}</span>`);}
 function detail(row){
   const t=T[lang];
-  return `${esc(t.on)}: <span lang="ja">${esc(row[3].join("、")||"—")}</span> / ${esc(t.kun)}: <span lang="ja">${esc(row[4].map(showReading).join("、")||"—")}</span><br><span lang="en">${esc(showMeaning(row))}</span>${lang==="vi"?` · <span>${esc(showViet(row))}</span>`:""} · <span>${esc(fmt(t.strokes,{n:row[2]}))}</span>`;
+  return `${jaMark(t.on)}: <span lang="ja">${esc(row[3].join("、")||"—")}</span> / ${jaMark(t.kun)}: <span lang="ja">${esc(row[4].map(showReading).join("、")||"—")}</span><br><span lang="en">${esc(showMeaning(row))}</span>${lang==="vi"?` · <span>${esc(showViet(row))}</span>`:""} · <span>${esc(fmt(t.strokes,{n:row[2]}))}</span>`;
 }
 function renderQuiz(){
   const t=T[lang], q=$("quiz");

@@ -19,5 +19,6 @@ step "pages at 390px";        node build/check_pages.js dist
 step "untranslated English";  node build/check_untranslated.js dist
 step "takehome year switch";  node build/test_takehome_year.js dist
 step "nenkin-refund FY list";  node build/test_nenkin_fy.js dist
+step "takehome low-pay notice"; node build/test_takehome_lownote.js dist
 if [ -n "$AXE" ]; then step "accessibility"; node build/check_a11y.js dist "$AXE"; else step "accessibility: skipped (set AXE=...)"; fi
 printf '\nALL CHECKS PASSED\n'

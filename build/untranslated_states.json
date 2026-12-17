@@ -15,6 +15,7 @@
   ],
   "payslip": [
     {"name": "age 40-64 with no care insurance", "steps": [["check", "#age40"]]},
+    {"name": "part-timer 120,000 with low health insurance (保険料調整制度 notice)", "steps": [["fill", "#in-overtime", "0"], ["fill", "#in-commute", "0"], ["fill", "#in-base", "120000"], ["fill", "#in-health", "4000"]]},
     {"name": "care insurance under 40, health too high, pension 0", "steps": [["fill", "#in-kaigo", "2000"], ["fill", "#in-health", "40000"], ["fill", "#in-pension", "0"]]},
     {"name": "low values", "steps": [["fill", "#in-health", "1000"], ["fill", "#in-koyo", "100"], ["fill", "#in-kodomo", "10"]]}
   ],

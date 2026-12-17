@@ -196,6 +196,8 @@ Write corrections in the last column (or open a GitHub issue). Japanese words in
 | disclaimer | This is an estimate. The Japan Pension Service calculates your final amount from your official record, which uses salary grades rather than your exact pay. | 表示額は目安です。実際の支給額は、日本年金機構が実際の給与ではなく標準報酬の等級で記録した公式の加入記録から計算します。 | |
 | source | Source: | 出典： | |
 | checked | Figures checked November 2026 (FY2026 rates). | 2026年11月に確認（2026年度の数値）。 | |
+| fyOpt | Apr {A} – Mar {B} | {A}年4月〜{B}年3月 | |
+| fyNote | This calculator does not have the amounts for April {A} and later yet. If your last payment was in April {A} or later, choose the newest period above. The real refund may differ. | {A}年4月以降の金額は、まだこの計算ツールに反映されていません。最後の納付が{A}年4月以降の場合は、上の一番新しい期間を選んでください。表示される金額は、実際の金額と違うことがあります。 | |
 | faq[0].q | Can I apply for the refund while I am still living in Japan? | 日本に住んでいる間に請求できますか？ | |
 | faq[0].a | No. You can apply only after you no longer have an address in Japan. Usually you report your move-out (転出届) at your city office before you leave, then send the claim form after your move-out date, for example from your home country. | できません。請求できるのは、日本に住所がなくなった後です。一般的には、出国前に市区町村役所で転出届を出し、転出日以降に（帰国後の母国からなど）請求書を送ります。 | |
 | faq[1].q | Is there a deadline? | 請求に期限はありますか？ | |
@@ -224,6 +226,7 @@ Write corrections in the last column (or open a GitHub issue). Japanese words in
 | under40 | You are under 40. Ask your company. | 40歳未満です。会社に確認しましょう。 | |
 | note | Expected ranges cover the FY2026 Kyokai Kenpo health insurance rates of every prefecture (9.21%–10.55%). Your company's own health insurance society may use a different rate, and insurance uses pay grades, so small differences are normal. | 目安は協会けんぽの2026年度・全都道府県の健康保険料率（9.21%〜10.55%）をカバーしています。会社独自の健康保険組合では料率が違うことがあり、保険料は標準報酬の等級で決まるため、多少の差は普通です。 | |
 | sample | Sample numbers are filled in. Replace them with your own. | サンプルの数字が入っています。ご自分の数字に置き換えてください。 | |
+| lowNote | Part-time worker earning less than 130,000 yen a month (報酬月額)? From October 2026, some employers use the premium adjustment system (保険料調整制度) for part-time workers newly enrolled in health insurance and employees' pension: for up to 3 years, the employer pays part of your share. Then your health insurance and pension deductions are lower than the usual range. Ask your company whether it uses this system. | パートなどの短時間労働者で、月の給与（報酬月額）が13万円未満ですか？2026年10月から、新たに健康保険・厚生年金の加入対象となった短時間労働者について、「保険料調整制度」を利用する会社があります。最長3年間、本人負担分の保険料の一部を会社が代わりに負担します。この場合、健康保険・厚生年金の控除額は目安の範囲より低くなります。会社が利用しているか確認しましょう。 | |
 | source | Sources: | 出典： | |
 | r.base[0] | Base salary | 基本給 | |
 | r.base[1] | Your fixed monthly pay set in your contract. | 契約で決まった毎月の固定給。 | |
@@ -345,6 +348,8 @@ Write corrections in the last column (or open a GitHub issue). Japanese words in
 | bNote | Insurance on a bonus uses the bonus rounded down to the nearest 1,000 yen. Employees' Pension counts up to 1,500,000 yen per month and health insurance up to 5,730,000 yen per fiscal year (earlier bonuses this year are not counted here). Income tax uses the official bonus rate table (甲 column). | 賞与の社会保険料は、賞与額の1,000円未満を切り捨てた標準賞与額で計算します。厚生年金は1か月150万円、健康保険は年度の累計573万円が上限です（同じ年度の以前の賞与はここでは数えていません）。所得税は国税庁の「賞与に対する源泉徴収税額の算出率の表」（甲欄）で計算しています。 | |
 | source | Sources: | 出典： | |
 | checked | Figures checked November 2026. | 2026年11月に数値を確認。 | |
+| yNote | The {Y} tax tables are not added yet. This uses the 2027 tables, so the result may differ from your pay slip. | {Y}年分の税額表はまだ入っていません。2027年分の表で計算しているため、給与明細の金額と違うことがあります。 | |
+| lowNote | Part-time worker with standard monthly pay (標準報酬月額) of 126,000 yen or less? From October 2026, some employers use the premium adjustment system (保険料調整制度) for part-time workers newly enrolled in health insurance and employees' pension: for up to 3 years, the employer pays part of your share. If your employer uses it, your deductions are lower than shown here. | パートなどの短時間労働者で、標準報酬月額が126,000円以下ですか？2026年10月から、新たに健康保険・厚生年金の加入対象となった短時間労働者について、「保険料調整制度」を利用する会社があります。最長3年間、本人負担分の保険料の一部を会社が代わりに負担します。お勤めの会社が利用している場合、控除額はここに表示された額より少なくなります。 | |
 | faq[0].q | Why is income tax lower when I choose 2027? | 2027年を選ぶと所得税が少し下がるのはなぜですか？ | |
 | faq[0].a | From pay received in 2027, the National Tax Agency's new withholding tables apply. The basic deduction was raised in the 2026 tax reform, so for the same pay the monthly tax is the same or a little lower. | 2027年に受け取る給与からは、国税庁の新しい源泉徴収税額表が使われます。令和8年度税制改正で基礎控除が引き上げられたため、同じ給与なら毎月の税額は同じか少し低くなります。 | |
 | faq[1].q | My company takes much more income tax than this calculator shows. Why? | 会社で引かれる所得税が、この計算よりずっと多いのはなぜですか？ | |

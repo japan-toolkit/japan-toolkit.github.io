@@ -20,5 +20,15 @@
     "^[A-Z][a-z]+ [\\u4e00-\\u9fff]+ \\(\\d+\\.\\d+%\\)$": "prefecture list: romanized name + kanji + rate, readable in every language",
     "^\\(KANJIDIC2 \\d{4}-\\d+, \\d{4}-\\d{2}-\\d{2}\\)$": "KANJIDIC2 version + date",
     "^On: [^/]* / Kun: .*$": "kanji-grade answer detail on the id page: Indonesian learners use the romaji terms On / Kun for 音読み / 訓読み (same as English); the readings themselves are Japanese"
+  },
+  "names": {
+    "Japan Pension Service": "official English name of 日本年金機構, kept inside Indonesian text (same as the source link)",
+    "Kyokai Kenpo": "romaji name of 協会けんぽ, used inside vi/id text",
+    "Tokyo": "place name"
+  },
+  "native": {
+    "_": "plain-ASCII words that are normal vi / id words and also appear on English pages; a run of them is not an English phrase",
+    "vi": [],
+    "id": []
   }
 }

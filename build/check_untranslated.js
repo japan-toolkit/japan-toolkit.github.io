@@ -3,6 +3,11 @@
 // (hidden tabs, closed <details>, <option>s, and the placeholder / aria-label / title / alt attributes).
 // A string on a non-English page is flagged when it is identical to a string on the English page of the
 // same tool (≥ 2 Latin words or ≥ 8 Latin letters), or, on ne/my pages, when it is a run of ≥ 3 English words.
+// On vi/id pages (Latin script) an English phrase inside a translated line is found with a word list: a run of ≥ 3
+// consecutive plain-ASCII words that all occur on the English page of the same tool in the same screen state
+// ("English phrase inside the line"). Words that are also normal vi/id words are listed under "native" in
+// build/untranslated_ok.json ({ "vi": [...], "id": [...] }), so a run of them is not flagged; proper names that stay
+// in English or romaji inside vi/id text (official organisation names, place names) are listed under "names".
 // Allowed English is listed in build/untranslated_ok.json: { "exact": {text: reason}, "patterns": {regex: reason} }.
 // The site name 'Japan Practical Toolkit' is ignored inside longer text.
 // Text whose nearest lang attribute (below <html>) is English, e.g. <span lang="en">, is intentional English and skipped.
@@ -21,6 +26,8 @@ const OKJ = fs.existsSync(okFile) ? JSON.parse(fs.readFileSync(okFile, 'utf8')) 
 const OK_EXACT = OKJ.exact || {}, OK_PAT = Object.keys(OKJ.patterns || {}).map(r => new RegExp(r, 'u'));
 const statesFile = process.env.UNTRANSLATED_STATES || path.join(__dirname, 'untranslated_states.json');
 const STATES = fs.existsSync(statesFile) ? JSON.parse(fs.readFileSync(statesFile, 'utf8')) : {};
+const NATIVE = Object.fromEntries(Object.entries(OKJ.native || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, new Set(v.map(w => w.toLowerCase()))]));
+const NAMES = Object.keys(OKJ.names || {}).sort((a, b) => b.length - a.length);
 const allowed = s => OK_EXACT[s] !== undefined || OK_PAT.some(r => r.test(s));
 const BRAND = /\s*\|?\s*Japan Practical Toolkit\s*/g;   // the site name may appear inside translated text
 const LANGS = ['vi', 'ne', 'id', 'my', 'ja'];
@@ -45,6 +52,25 @@ const server = http.createServer((req, res) => {
 
 const norm = s => s.replace(/\s+/g, ' ').trim();
 const latinWords = s => (s.match(/[A-Za-z][A-Za-z'’-]*/g) || []);
+const TOKEN = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
+const JOIN = /^[\s,.:;()\/'’-]*$/;   // what may stand between two words of one phrase (no digits, no other words)
+const vocab = list => { const v = new Set(); for (const s of list) for (const w of s.match(TOKEN) || []) v.add(w.toLowerCase()); return v; };
+// longest run of ≥ 3 words that are plain ASCII, on the English page, and not a known vi/id word; null if none
+function englishRun(s, enVocab, native) {
+  s = s.replace(/https?:\/\/\S+/g, ' # ').replace(BRAND, ' # ');
+  for (const n of NAMES) s = s.split(n).join(' # ');   // '#' ends a phrase: a name is not part of an English run
+  let best = null, run = [], prevEnd = 0;
+  const flush = () => { if (run.length >= 3 && (!best || run.length > best.n)) best = { n: run.length, text: s.slice(run[0].i, run[run.length - 1].e) }; run = []; };
+  for (const m of s.matchAll(TOKEN)) {
+    const w = m[0], lw = w.toLowerCase();
+    const eng = /^[A-Za-z'’]+$/.test(w) && enVocab.has(lw) && !(native && native.has(lw));
+    if (!eng || (run.length && !JOIN.test(s.slice(prevEnd, m.index)))) flush();
+    if (eng) run.push({ i: m.index, e: m.index + w.length });
+    prevEnd = m.index + w.length;
+  }
+  flush();
+  return best && best.text;
+}
 const englishish = s => { const w = latinWords(s); return w.length >= 2 || w.join('').length >= 8; };
 
 async function runSteps(p, steps) {
@@ -119,6 +145,7 @@ server.listen(0, '127.0.0.1', async () => {
       if (en.err) { console.log(`${enUrl}${where}: cannot read (${en.err})`); broken++; continue; }
       if (st.steps) states++;
       const enSet = new Set(en.list.filter(englishish));
+      const enVocab = vocab(en.list);
       for (const L of LANGS) {
         const u = `/${L}/${tool}/`;
         if (!fs.existsSync(path.join(base, L, tool, 'index.html'))) { if (!st.steps) { console.log(`${u}: missing page`); broken++; } continue; }
@@ -131,6 +158,7 @@ server.listen(0, '127.0.0.1', async () => {
           let why = null;
           if (enSet.has(s)) why = 'same as the English page';
           else if ((L === 'ne' || L === 'my') && /[A-Za-z]+(?:[ ,.'’-]+[A-Za-z]+){2,}/.test(s.replace(/https?:\/\/\S+/g, '').replace(BRAND, ' '))) why = '3+ English words';
+          else if (L === 'vi' || L === 'id') { const ph = englishRun(s, enVocab, NATIVE[L]); if (ph) why = `English phrase inside the line ("${ph}")`; }
           if (why) { seen[u].add(s); console.log(`${u}${where}: ${why}: "${s.length > 120 ? s.slice(0, 117) + '…' : s}"`); found++; }
         }
       }

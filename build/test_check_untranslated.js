@@ -5,7 +5,7 @@ let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL: ' + m); } };
 const LANGS = ['en', 'vi', 'ne', 'id', 'my', 'ja'];
 const OKFILE = path.join(os.tmpdir(), 'untr-ok-' + process.pid + '.json');
-fs.writeFileSync(OKFILE, JSON.stringify({ exact: { 'Japan Practical Toolkit': 'brand' }, patterns: { '^Tokyo [\\u4e00-\\u9fff]+$': 'place' } }));
+fs.writeFileSync(OKFILE, JSON.stringify({ exact: { 'Japan Practical Toolkit': 'brand' }, patterns: { '^Tokyo [\\u4e00-\\u9fff]+$': 'place' }, names: { 'Written by script': 'test name' }, native: { _: 'note', id: ['tab'] } }));
 const EN = { h: 'Your take-home pay', tab: 'Hidden tab text here', js: 'Written by script', ph: 'Enter amount', opt: 'Apr 2026 – Mar 2027', after: 'Shown after clicking' };
 const STFILE = path.join(os.tmpdir(), 'untr-st-' + process.pid + '.json');
 const NOSTATES = path.join(os.tmpdir(), 'untr-none-' + process.pid + '.json');   // does not exist → no states
@@ -41,6 +41,16 @@ const cases = [
   ['ne', { h: 'नेपाली please check this' }, '3+ English words', 'ne: 3 English words inside Nepali text'],
   ['my', { h: 'မြန်မာ Japan Practical Toolkit စာ' }, null, 'brand inside Burmese text is allowed'],
   ['vi', { h: 'Japan Practical Toolkit' }, null, 'allow-listed exact string'],
+  // vi/id: English phrase inside a translated line (words from the English page, ≥ 3 in a row)
+  ['vi', { h: 'Lương Your take-home pay mỗi tháng' }, 'English phrase inside the line ("Your take-home pay")', 'vi: English phrase inside a Vietnamese line'],
+  ['id', { tab: 'Teks (Hidden text here)' }, 'English phrase inside the line ("Hidden text here")', 'id: phrase in a hidden element, brackets do not break it'],
+  ['vi', { h: 'Lương take-home mỗi tháng' }, null, 'vi: 2 English words only (below the 3-word rule)'],
+  ['id', { h: 'Kata Written by script ini' }, null, 'id: listed proper name inside the line is allowed'],
+  ['id', { h: 'Kata hidden tab text ini' }, null, 'id: a word listed as native Indonesian breaks the run'],
+  ['vi', { h: 'Lương Hidden 6 tab text' }, null, 'vi: a number between words ends the phrase'],
+  ['vi', { h: 'Lương Hidden tab Japan Practical Toolkit text' }, null, 'vi: the site name is not part of a phrase'],
+  ['vi', { h: 'Xem https://example.com/your-take-home-pay-here' }, null, 'vi: words inside a URL are ignored'],
+  ['ne', { h: 'नेपाली Hidden tab' }, null, 'ne: 2 English words, phrase rule is only for vi/id'],
 ];
 for (const [L, over, expect, name] of cases) {
   const pages = Object.assign({}, good, { [L]: tr(L, over) });
@@ -74,5 +84,5 @@ ok(r.code === 2 && (r.out.match(/Shown after clicking/g) || []).length === 1, 's
 // text inside lang="en" (below <html>) is intentional English: the span above is identical on every page and never flagged
 ok(!run(site(good)).out.includes('Same English meaning words'), 'lang="en" text is skipped');
 fs.unlinkSync(OKFILE); if (fs.existsSync(STFILE)) fs.unlinkSync(STFILE);
-console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 21 checks passed');
+console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 30 checks passed');
 process.exit(fails ? 1 : 0);

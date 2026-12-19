@@ -5,7 +5,7 @@ let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL: ' + m); } };
 const LANGS = ['en', 'vi', 'ne', 'id', 'my', 'ja'];
 const OKFILE = path.join(os.tmpdir(), 'untr-ok-' + process.pid + '.json');
-fs.writeFileSync(OKFILE, JSON.stringify({ exact: { 'Japan Practical Toolkit': 'brand' }, patterns: { '^Tokyo [\\u4e00-\\u9fff]+$': 'place' }, names: { 'Written by script': 'test name' }, native: { _: 'note', id: ['tab'] } }));
+fs.writeFileSync(OKFILE, JSON.stringify({ exact: { 'Japan Practical Toolkit': 'brand' }, patterns: { '^Tokyo [\\u4e00-\\u9fff]+$': 'place' }, names: { 'Written by script': 'test name' }, native: { _: 'note', id: ['tab'], ja: ['hidden'] } }));
 const EN = { h: 'Your take-home pay', tab: 'Hidden tab text here', js: 'Written by script', ph: 'Enter amount', opt: 'Apr 2026 – Mar 2027', after: 'Shown after clicking' };
 const STFILE = path.join(os.tmpdir(), 'untr-st-' + process.pid + '.json');
 const NOSTATES = path.join(os.tmpdir(), 'untr-none-' + process.pid + '.json');   // does not exist → no states
@@ -17,15 +17,16 @@ function site(pages, skip = []) {
     if (skip.includes(L)) continue;
     const t = Object.assign({}, pages[L] || {});
     const html = `<!doctype html><html lang="${L}"><head><meta charset="utf-8"><title>${t.title || 'x'} | Japan Practical Toolkit</title></head><body>
-<div class="brand">Japan Practical Toolkit</div><h1>${t.h}</h1><div hidden>${t.tab}</div><details><summary>q</summary>${t.det || ''}</details>
-<input placeholder="${t.ph}"><input id="n"><button id="go">b</button><p id="j2"></p><span lang="en">Same English meaning words</span><select><option>${t.opt}</option><option>Tokyo 東京</option></select><p id="j"></p><code>English code ok here</code>
+<div class="brand">Japan Practical Toolkit</div><h1>${t.h}</h1><div hidden>${t.tab}</div><details><summary>?</summary>${t.det || ''}</details>
+<input placeholder="${t.ph}"><input id="n"><button id="go">▶</button><p id="j2"></p><span lang="en">Same English meaning words</span><select><option>${t.opt}</option><option>Tokyo 東京</option></select><p id="j"></p><code>English code ok here</code>
 <script>document.getElementById('j').textContent=${JSON.stringify(t.js)};document.getElementById('go').onclick=()=>{document.getElementById('j2').textContent=${JSON.stringify(t.after)}+' '+document.getElementById('n').value;};${t.err ? 'null.x;' : ''}</script></body></html>`;
     fs.mkdirSync(path.join(d, L, 'tool'), { recursive: true });
     fs.writeFileSync(path.join(d, L, 'tool', 'index.html'), html);
   }
   return d;
 }
-const tr = (L, over = {}) => Object.assign({ h: L + ' heading', tab: L + ' tab', js: L + ' script', ph: L + ' ph', opt: L + ' period', title: L + ' title', after: L + ' after' }, over);
+const JA = { h: '見出し', tab: 'タブ', js: 'スクリプト', ph: '金額', opt: '期間', title: '題名', after: '結果' };   // ja: Latin words are checked one by one, so the fixture text is Japanese
+const tr = (L, over = {}) => Object.assign(L === 'ja' ? Object.assign({}, JA) : { h: L + ' heading', tab: L + ' tab', js: L + ' script', ph: L + ' ph', opt: L + ' period', title: L + ' title', after: L + ' after' }, over);
 const good = Object.fromEntries(LANGS.map(L => [L, L === 'en' ? Object.assign({ title: 'Take-home pay' }, EN) : tr(L)]));
 function run(d, st = NOSTATES) { const r = spawnSync('node', [CHECK, d], { encoding: 'utf8', env: Object.assign({}, process.env, { UNTRANSLATED_OK: OKFILE, UNTRANSLATED_STATES: st }) }); return { code: r.status, out: r.stdout + r.stderr }; }
 
@@ -51,6 +52,14 @@ const cases = [
   ['vi', { h: 'Lương Hidden tab Japan Practical Toolkit text' }, null, 'vi: the site name is not part of a phrase'],
   ['vi', { h: 'Xem https://example.com/your-take-home-pay-here' }, null, 'vi: words inside a URL are ignored'],
   ['ne', { h: 'नेपाली Hidden tab' }, null, 'ne: 2 English words, phrase rule is only for vi/id'],
+  // ja: one English word from the English page inside a Japanese line is enough
+  ['ja', { h: '手取り take-home 月額' }, 'English phrase inside the line ("take-home")', 'ja: one English word inside a Japanese line'],
+  ['ja', { h: '正解 Correct!' }, null, 'ja: a Latin word that is not on the English page is not flagged (no outside dictionary)'],
+  ['ja', { h: '手取り Your 月額 pay' }, 'English phrase inside the line ("Your")', 'ja: Japanese between two English words splits them, each word still flagged'],
+  ['ja', { h: '手取り（Written by script）' }, null, 'ja: listed proper name inside Japanese text is allowed'],
+  ['ja', { h: '手取り Hidden 月額' }, null, 'ja: a word listed as native Japanese (ja list) is allowed'],
+  ['ja', { h: '手取り https://example.com/take-home' }, null, 'ja: words inside a URL are ignored'],
+  ['ja', { h: '手取り 2026 Japan Practical Toolkit' }, null, 'ja: the site name and numbers are allowed'],
 ];
 for (const [L, over, expect, name] of cases) {
   const pages = Object.assign({}, good, { [L]: tr(L, over) });
@@ -84,5 +93,5 @@ ok(r.code === 2 && (r.out.match(/Shown after clicking/g) || []).length === 1, 's
 // text inside lang="en" (below <html>) is intentional English: the span above is identical on every page and never flagged
 ok(!run(site(good)).out.includes('Same English meaning words'), 'lang="en" text is skipped');
 fs.unlinkSync(OKFILE); if (fs.existsSync(STFILE)) fs.unlinkSync(STFILE);
-console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 30 checks passed');
+console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 37 checks passed');
 process.exit(fails ? 1 : 0);

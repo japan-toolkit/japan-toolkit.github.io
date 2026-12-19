@@ -5,6 +5,7 @@
     "Bahasa Indonesia": "language picker: each language is named in itself",
     "厚生年金 · Kōsei Nenkin": "tab name: kanji + romaji, readable in every language",
     "国民年金 · Kokumin Nenkin": "tab name: kanji + romaji, readable in every language",
+    "言語 / Language": "language picker label on the ja page: 'Language' stays so a reader who cannot read Japanese finds the picker (same on every page)",
     "Japan Pension Service (日本年金機構)": "source link: official English name + Japanese name for non-Japanese readers (ja page shows 日本年金機構 only, since 2026-12-09)",
     "協会けんぽ (Japan Health Insurance Association)": "source link: official English name + Japanese name for non-Japanese readers (ja page shows 協会けんぽ（全国健康保険協会） only, since 2026-12-09)",
     "Kanji data:": "KANJIDIC2 credit kept in its original English form (licence notice)",
@@ -27,8 +28,9 @@
     "Tokyo": "place name"
   },
   "native": {
-    "_": "plain-ASCII words that are normal vi / id words and also appear on English pages; a run of them is not an English phrase",
+    "_": "plain-ASCII words that are normal vi / id / ja words and also appear on English pages; a run of them is not an English phrase (ja: Latin words normal in Japanese text, e.g. abbreviations)",
     "vi": [],
-    "id": []
+    "id": [],
+    "ja": []
   }
 }

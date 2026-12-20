@@ -1,5 +1,5 @@
 {
-  "_about": "Screen states read by build/check_untranslated.js after the first screen. Each state starts from a freshly loaded page and runs its steps on the English page and on every translated page. Steps: [\"fill\", sel, value] / [\"check\", sel] / [\"click\", sel] / [\"select\", sel, value] / [\"repeat\", n, [steps]] (stops early when the first step's element is gone). A missing element outside repeat = the state is broken (exit 1), so states cannot rot silently.",
+  "_about": "Screen states read by build/check_untranslated.js after the first screen. Each state starts from a freshly loaded page and runs its steps on the English page and on every translated page. Steps: [\"fill\", sel, value] / [\"check\", sel] / [\"click\", sel] / [\"select\", sel, value] / [\"answer\", \"right\"|\"wrong\", options selector, selector of the right option after answering] (quiz order is seeded, see check_untranslated.js) / [\"repeat\", n, [steps]] (stops early when the first step's element is gone). A missing element outside repeat = the state is broken (exit 1), so states cannot rot silently.",
   "takehome": [
     {"name": "bonus, age 40-64, resident tax, 2027", "steps": [["fill", "#bonus", "500000"], ["check", "#age40"], ["fill", "#jumin", "8000"], ["click", "#y2027"]]},
     {"name": "bonus over 10x last month (special method)", "steps": [["fill", "#pay", "100000"], ["fill", "#bonus", "3000000"]]},
@@ -28,13 +28,17 @@
     {"name": "two items checked", "steps": [["check", "#s0"], ["check", "#s1"]]}
   ],
   "kanji-work": [
-    {"name": "meaning: first answer", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["click", "[data-opt='0']"]]},
-    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]], ["click", "[data-opt='0']"]]},
-    {"name": "reading: whole round to the result", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]]]}
+    {"name": "meaning: first answer right", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["answer", "right", "[data-opt]", "[data-opt].right"]]},
+    {"name": "meaning: first answer wrong", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["answer", "wrong", "[data-opt]", "[data-opt].right"]]},
+    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["answer", "wrong", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]], ["answer", "right", "[data-opt]", "[data-opt].right"]]},
+    {"name": "reading: all wrong, result with words to review", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["answer", "wrong", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]]]},
+    {"name": "reading: all right, result 'all correct'", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["answer", "right", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]]]}
   ],
   "kanji-grade": [
-    {"name": "meaning: first answer", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["click", "[data-opt='0']"]]},
-    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]], ["click", "[data-opt='0']"]]},
-    {"name": "reading: whole round to the result", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["click", "[data-opt='0']"], ["click", "[data-act=next]"]]]]}
+    {"name": "meaning: first answer right", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["answer", "right", "[data-opt]", "[data-opt].right"]]},
+    {"name": "meaning: first answer wrong", "steps": [["click", "button[data-mode=meaning]"], ["click", "#start"], ["answer", "wrong", "[data-opt]", "[data-opt].right"]]},
+    {"name": "reading: last question answered", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 9, [["answer", "wrong", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]], ["answer", "right", "[data-opt]", "[data-opt].right"]]},
+    {"name": "reading: all wrong, result with words to review", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["answer", "wrong", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]]]},
+    {"name": "reading: all right, result 'all correct'", "steps": [["click", "button[data-mode=reading]"], ["click", "#start"], ["repeat", 12, [["answer", "right", "[data-opt]", "[data-opt].right"], ["click", "[data-act=next]"]]]]}
   ]
 }

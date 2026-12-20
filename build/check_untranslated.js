@@ -77,26 +77,74 @@ function englishRun(s, enVocab, native, min = 3) {
 }
 const englishish = s => { const w = latinWords(s); return w.length >= 2 || w.join('').length >= 8; };
 
-async function runSteps(p, steps) {
+// Every page gets the same seeded Math.random, so the same steps on a fresh page always give the same quiz order.
+// This lets the 'answer' step pick the right (or a wrong) option on purpose. At the first 'answer' step of a state a
+// probe page is opened in a separate browser context (so nothing it stores reaches the real page) and the steps so far
+// are replayed on it; from then on it follows the real page step by step. For each 'answer' the probe answers with the
+// first option, the option the probe page then marks as right is noted, and that one (or another one) is clicked on the
+// real page. The real page must then mark the clicked option as expected, otherwise the state is broken (exit 1), so a
+// quiz whose order cannot be reproduced is never read silently in the wrong state.
+// step: ["answer", "right" | "wrong", <options selector>, <selector the page puts on the right option after answering>]
+const SEED = `(() => { let a = 20261221; Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();`;
+async function newCtx(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await ctx.addInitScript(SEED);
+  return ctx;
+}
+async function doStep(p, st) {
+  const [op, sel, val] = st;
+  const el = op === 'nth' ? p.locator(sel).nth(val) : p.locator(sel).first();   // a locator, not a handle: pages re-render their controls
+  if (!(await el.count())) return `element not found: ${sel}`;
+  try {
+    if (op === 'fill') await el.fill(String(val));
+    else if (op === 'check') await el.check();
+    else if (op === 'click' || op === 'nth') await el.click();
+    else if (op === 'select') await el.selectOption(String(val));
+    else return `unknown step: ${op}`;
+  } catch (e) { return `step ${op} ${sel} failed: ${e.message.split('\n')[0]}`; }
+  await p.waitForTimeout(30);
+  return null;
+}
+const marked = (loc, m) => loc.evaluate((el, m) => el.matches(m), m);
+async function answer(p, st, env) {
+  const [, which, opts, mark] = st;
+  if (which !== 'right' && which !== 'wrong') return `answer step: '${which}' is not right or wrong`;
+  if (!env.probe) {
+    env.probeCtx = await newCtx(env.browser);
+    env.probe = await env.probeCtx.newPage();
+    await env.probe.goto(env.url, { waitUntil: 'load' }); await env.probe.waitForTimeout(150);
+    for (const s of env.log) { const e = await doStep(env.probe, s); if (e) return 'answer probe: ' + e; }
+  }
+  const q = env.probe.locator(opts), n = await q.count();
+  if (!n) return `element not found: ${opts}`;
+  if (which === 'wrong' && n < 2) return 'answer step: only one option, no wrong answer';
+  let e = await doStep(env.probe, ['nth', opts, 0]); if (e) return 'answer probe: ' + e;
+  let r = -1;
+  for (let i = 0; i < n; i++) if (await marked(q.nth(i), mark)) { r = i; break; }
+  if (r < 0) return `answer probe: no option matches ${mark}`;
+  const idx = which === 'right' ? r : (r + 1) % n;
+  e = await doStep(p, ['nth', opts, idx]); if (e) return e;
+  env.log.push(['nth', opts, idx]);
+  if (await marked(p.locator(opts).nth(idx), mark) !== (which === 'right'))
+    return `answer step: the ${which} answer was not marked so (quiz order not reproducible?)`;
+  return null;
+}
+async function runSteps(p, steps, env) {
   for (const st of steps) {
     const [op, sel, val] = st;
     if (op === 'repeat') {
       for (let i = 0; i < sel; i++) {
-        if (!(await p.locator(val[0][1]).count())) break;
-        const e = await runSteps(p, val); if (e) return e;
+        if (!(await p.locator(val[0][0] === 'answer' ? val[0][2] : val[0][1]).count())) break;
+        const e = await runSteps(p, val, env); if (e) return e;
       }
       continue;
     }
-    const el = p.locator(sel).first();   // a locator, not a handle: pages re-render their controls
-    if (!(await el.count())) return `element not found: ${sel}`;
-    try {
-      if (op === 'fill') await el.fill(String(val));
-      else if (op === 'check') await el.check();
-      else if (op === 'click') await el.click();
-      else if (op === 'select') await el.selectOption(String(val));
-      else return `unknown step: ${op}`;
-    } catch (e) { return `step ${op} ${sel} failed: ${e.message.split('\n')[0]}`; }
-    await p.waitForTimeout(30);
+    if (op === 'answer') { const e = await answer(p, st, env); if (e) return e; continue; }
+    const e = await doStep(p, st); if (e) return e;
+    env.log.push(st);
+    if (env.probe) { const pe = await doStep(env.probe, st); if (pe) return 'answer probe: ' + pe; }
   }
   return null;
 }
@@ -108,7 +156,9 @@ async function texts(ctx, url, steps) {
   if (!r || r.status() !== 200) { await p.close(); return { err: 'status ' + (r && r.status()) }; }
   await p.waitForTimeout(150);
   if (steps) {
-    const e = await runSteps(p, steps);
+    const env = { url, browser: ctx.browser(), log: [] };
+    const e = await runSteps(p, steps, env);
+    if (env.probeCtx) await env.probeCtx.close();
     if (e) { await p.close(); return { err: e }; }
     await p.waitForTimeout(100);
   }
@@ -136,8 +186,7 @@ async function texts(ctx, url, steps) {
 server.listen(0, '127.0.0.1', async () => {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  const ctx = await newCtx(b);
   let found = 0, broken = 0, checked = 0;
   let states = 0;
   for (const tool of Object.keys(STATES)) if (!tool.startsWith('_') && !pages[tool]) { console.log(`untranslated_states.json: no page for tool '${tool}'`); broken++; }

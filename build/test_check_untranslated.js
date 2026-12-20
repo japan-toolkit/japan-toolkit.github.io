@@ -92,6 +92,44 @@ r = run(site(enTwice), states({ tool: [{ name: 'a', steps: [['click', '#go']] },
 ok(r.code === 2 && (r.out.match(/Shown after clicking/g) || []).length === 1, 'same string in two states → listed once (got ' + r.code + ')\n' + r.out);
 // text inside lang="en" (below <html>) is intentional English: the span above is identical on every page and never flagged
 ok(!run(site(good)).out.includes('Same English meaning words'), 'lang="en" text is skipped');
+// 'answer' step: pick the right or a wrong option of a shuffled quiz on purpose (seeded Math.random + probe page)
+const QEN = { right: 'Correct answer here', wrong: 'Wrong answer there', done: 'Whole round finished' };
+const QTR = L => L === 'ja' ? { right: '正解', wrong: '不正解', done: '終わり' } : { right: L + ' right', wrong: L + ' wrong', done: L + ' done' };
+function quizSite(over = {}, rnd = 'Math.random()') {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'untr-q-'));
+  for (const L of LANGS) {
+    const t = L === 'en' ? QEN : Object.assign(QTR(L), over[L] || {});
+    const html = `<!doctype html><html lang="${L}"><head><meta charset="utf-8"><title>${L === 'ja' ? 'クイズ' : L + ' q'}</title></head><body><h1>${L === 'ja' ? '問題' : L + ' quiz'}</h1><div id="q"></div>
+<script>const T=${JSON.stringify(t)};let i=0,ans=false,ok=false,rightIx;
+function draw(){const q=document.getElementById('q');if(i>=3){q.innerHTML='<p>'+T.done+'</p>';return;}
+if(!ans)rightIx=Math.floor(${rnd}*4);
+q.innerHTML=[0,1,2,3].map(k=>'<button data-opt="'+k+'" class="'+(ans&&k===rightIx?'right':'')+'">'+(k+1)+'</button>').join('')+(ans?'<p>'+(ok?T.right:T.wrong)+'</p><button id="next">→</button>':'');}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.opt!=null&&!ans){ans=true;ok=+b.dataset.opt===rightIx;draw();}else if(b.id==='next'){i++;ans=false;draw();}});draw();</script></body></html>`;
+    fs.mkdirSync(path.join(d, L, 'tool'), { recursive: true });
+    fs.writeFileSync(path.join(d, L, 'tool', 'index.html'), html);
+  }
+  return d;
+}
+const A = w => ['answer', w, '[data-opt]', '[data-opt].right'];
+const Q = (name, steps) => states({ tool: [{ name, steps }] });
+r = run(quizSite(), Q('r', [A('right')]));
+ok(r.code === 0, 'quiz: clean site, answer right → exit 0 (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({ vi: { right: QEN.right } }), Q('r', [A('right')]));
+ok(r.code === 2 && r.out.includes('/vi/tool/ [r]: same as the English page: "Correct answer here"'), 'quiz: English right-answer text, answer right → always caught (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({ vi: { right: QEN.right } }), Q('w', [A('wrong')]));
+ok(r.code === 0, 'quiz: English right-answer text, answer wrong → not on screen, exit 0 (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({ id: { wrong: QEN.wrong } }), Q('w', [A('wrong')]));
+ok(r.code === 2 && r.out.includes('/id/tool/ [w]: same as the English page: "Wrong answer there"'), 'quiz: English wrong-answer text, answer wrong → always caught (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({ ja: { right: '正解 Correct' } }), Q('last', [['repeat', 2, [A('wrong'), ['click', '#next']]], A('right')]));
+ok(r.code === 2 && r.out.includes('/ja/tool/ [last]') && r.out.includes('"正解 Correct"'), 'quiz: answers inside repeat, then the last one right → caught (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({ my: { done: QEN.done } }), Q('end', [['repeat', 5, [A('right'), ['click', '#next']]]]));
+ok(r.code === 2 && r.out.includes('/my/tool/ [end]: same as the English page: "Whole round finished"'), 'quiz: repeat of answers runs to the end screen and stops there (got ' + r.code + ')\n' + r.out);
+r = run(quizSite({}, '((performance.now()*7919)%1)'), Q('r', [A('right')]));
+ok(r.code === 1 && r.out.includes('not marked so'), 'quiz: order not reproducible (not Math.random) → exit 1, not read in the wrong state (got ' + r.code + ')\n' + r.out);
+r = run(quizSite(), Q('x', [A('maybe')]));
+ok(r.code === 1 && r.out.includes("'maybe' is not right or wrong"), 'quiz: answer step with an unknown choice → exit 1 (got ' + r.code + ')\n' + r.out);
+r = run(quizSite(), Q('x', [['answer', 'right', '#none', '.right']]));
+ok(r.code === 1 && r.out.includes('element not found: #none'), 'quiz: answer step with missing options → exit 1 (got ' + r.code + ')\n' + r.out);
 fs.unlinkSync(OKFILE); if (fs.existsSync(STFILE)) fs.unlinkSync(STFILE);
-console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 37 checks passed');
+console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 46 checks passed');
 process.exit(fails ? 1 : 0);

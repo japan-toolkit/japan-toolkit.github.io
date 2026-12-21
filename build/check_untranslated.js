@@ -17,6 +17,9 @@
 // After the first screen, the screen states in build/untranslated_states.json are read too (results after typing
 // numbers, other tabs, quiz answers and the result screen): each state starts from a fresh page and runs the same steps
 // on the English page and on each translated page; the translated page is compared with the English page in that state.
+// A state for a screen that only some languages have (e.g. the Hán-Việt mode of kanji-grade, vi only) lists them in
+// "langs": [...] and gives "enSteps": the steps that bring the English page to the matching screen (e.g. the same
+// answers in another mode), so the translated page is still compared with English text of the same kind.
 // Exit 0 = nothing found, 2 = untranslated text found (listed), 1 = a page could not be read.
 // usage: node build/check_untranslated.js dist
 const { chromium } = require('playwright');
@@ -190,16 +193,23 @@ server.listen(0, '127.0.0.1', async () => {
   let found = 0, broken = 0, checked = 0;
   let states = 0;
   for (const tool of Object.keys(STATES)) if (!tool.startsWith('_') && !pages[tool]) { console.log(`untranslated_states.json: no page for tool '${tool}'`); broken++; }
+  for (const [tool, list] of Object.entries(STATES)) for (const st of tool.startsWith('_') ? [] : list) {
+    const bad = Array.isArray(st.langs) ? st.langs.filter(L => !LANGS.includes(L)) : [];
+    if (st.langs && (!Array.isArray(st.langs) || !st.langs.length || bad.length)) { console.log(`untranslated_states.json: ${tool} [${st.name}]: bad langs ${JSON.stringify(st.langs)}`); broken++; st.skip = true; }
+    else if (st.langs && !st.enSteps) { console.log(`untranslated_states.json: ${tool} [${st.name}]: langs needs enSteps (the English page has no such screen)`); broken++; st.skip = true; }
+  }
   for (const [tool, enUrl] of Object.entries(pages)) {
     const seen = {};   // per page: strings already reported, so a string seen in several states is listed once
     for (const st of [{ name: 'first screen', steps: null }].concat(STATES[tool] || [])) {
+      if (st.skip) continue;
       const where = st.steps ? ` [${st.name}]` : '';
-      const en = await texts(ctx, origin + enUrl, st.steps);
+      const en = await texts(ctx, origin + enUrl, st.enSteps || st.steps);
       if (en.err) { console.log(`${enUrl}${where}: cannot read (${en.err})`); broken++; continue; }
       if (st.steps) states++;
       const enSet = new Set(en.list.filter(englishish));
       const enVocab = vocab(en.list);
       for (const L of LANGS) {
+        if (st.langs && !st.langs.includes(L)) continue;
         const u = `/${L}/${tool}/`;
         if (!fs.existsSync(path.join(base, L, tool, 'index.html'))) { if (!st.steps) { console.log(`${u}: missing page`); broken++; } continue; }
         const t = await texts(ctx, origin + u, st.steps);

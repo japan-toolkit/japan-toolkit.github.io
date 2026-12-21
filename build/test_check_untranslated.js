@@ -130,6 +130,35 @@ r = run(quizSite(), Q('x', [A('maybe')]));
 ok(r.code === 1 && r.out.includes("'maybe' is not right or wrong"), 'quiz: answer step with an unknown choice → exit 1 (got ' + r.code + ')\n' + r.out);
 r = run(quizSite(), Q('x', [['answer', 'right', '#none', '.right']]));
 ok(r.code === 1 && r.out.includes('element not found: #none'), 'quiz: answer step with missing options → exit 1 (got ' + r.code + ')\n' + r.out);
+// states for a screen only some languages have: "langs" + "enSteps" (the 12-22 kanji-grade Hán-Việt states)
+function modeSite(over = {}) {   // a #vimode button only on vi; English text after it is compared with en after #go
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'untr-m-'));
+  for (const L of LANGS) {
+    const t = L === 'en' ? { h: 'Mode quiz', go: 'Shown after clicking' } : Object.assign({ h: L === 'ja' ? '問題' : L + ' quiz', go: L === 'ja' ? '結果' : L + ' after', vi: L + ' viet text' }, over[L] || {});
+    const html = `<!doctype html><html lang="${L}"><head><meta charset="utf-8"><title>${L === 'ja' ? '題名' : L + ' t'}</title></head><body><h1>${t.h}</h1><button id="go">▶</button>${L === 'vi' ? '<button id="vimode">V</button>' : ''}<p id="o"></p>
+<script>document.getElementById('go').onclick=()=>{document.getElementById('o').textContent=${JSON.stringify(t.go)};};${L === 'vi' ? `document.getElementById('vimode').onclick=()=>{document.getElementById('o').textContent=${JSON.stringify(t.vi)};};` : ''}</script></body></html>`;
+    fs.mkdirSync(path.join(d, L, 'tool'), { recursive: true });
+    fs.writeFileSync(path.join(d, L, 'tool', 'index.html'), html);
+  }
+  return d;
+}
+const VS = (extra = {}) => states({ tool: [Object.assign({ name: 'vi mode', langs: ['vi'], steps: [['click', '#vimode']], enSteps: [['click', '#go']] }, extra)] });
+r = run(modeSite(), VS());
+ok(r.code === 0 && r.out.includes('+ 1 screen states'), 'langs/enSteps: clean vi-only state → exit 0, counted (got ' + r.code + ')\n' + r.out);
+r = run(modeSite({ vi: { vi: 'Shown after clicking' } }), VS());
+ok(r.code === 2 && r.out.includes('/vi/tool/ [vi mode]: same as the English page: "Shown after clicking"'), 'langs/enSteps: English left on the vi-only screen → caught against the enSteps screen (got ' + r.code + ')\n' + r.out);
+r = run(modeSite({ vi: { vi: 'Xem Shown after clicking nhé' } }), VS());
+ok(r.code === 2 && r.out.includes('English phrase inside the line ("Shown after clicking")'), 'langs/enSteps: English phrase inside the vi-only line → caught with the enSteps word list (got ' + r.code + ')\n' + r.out);
+r = run(modeSite(), states({ tool: [{ name: 'vi mode', steps: [['click', '#vimode']] }] }));
+ok(r.code === 1 && r.out.includes('element not found: #vimode'), 'the same state without langs → exit 1 (en/ne/… have no such button)');
+r = run(modeSite(), VS({ enSteps: undefined }));
+ok(r.code === 1 && r.out.includes('langs needs enSteps'), 'langs without enSteps → exit 1 (got ' + r.code + ')\n' + r.out);
+r = run(modeSite(), VS({ langs: ['xx'] }));
+ok(r.code === 1 && r.out.includes('bad langs'), 'unknown language in langs → exit 1 (got ' + r.code + ')\n' + r.out);
+r = run(modeSite(), VS({ langs: 'vi' }));
+ok(r.code === 1 && r.out.includes('bad langs'), 'langs not a list → exit 1 (got ' + r.code + ')\n' + r.out);
+r = run(modeSite({ ne: { go: 'Shown after clicking' } }), VS());
+ok(r.code === 0, 'langs: other languages are not read in a vi-only state (got ' + r.code + ')\n' + r.out);
 fs.unlinkSync(OKFILE); if (fs.existsSync(STFILE)) fs.unlinkSync(STFILE);
-console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 46 checks passed');
+console.log(fails ? `${fails} FAILED` : 'test_check_untranslated: all 54 checks passed');
 process.exit(fails ? 1 : 0);

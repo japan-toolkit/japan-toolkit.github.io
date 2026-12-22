@@ -21,5 +21,6 @@ step "takehome year switch";  node build/test_takehome_year.js dist
 step "nenkin-refund FY list";  node build/test_nenkin_fy.js dist
 step "takehome low-pay notice"; node build/test_takehome_lownote.js dist
 step "payslip low-pay notice";  node build/test_payslip_lownote.js dist
+step "language picker";       node build/test_lang_picker.js dist
 if [ -n "$AXE" ]; then step "accessibility"; node build/check_a11y.js dist "$AXE"; else step "accessibility: skipped (set AXE=...)"; fi
 printf '\nALL CHECKS PASSED\n'

@@ -5,7 +5,8 @@ Usage: python3 build/check_sources.py [--days N]      (exit 1 if a link is not i
   2. Official = a host ending in .go.jp, or kyoukaikenpo.or.jp. Other hosts (fonts, GitHub, licences) are ignored.
   3. An official link passes if FACTS.md contains the full URL, or (for a PDF) its file name, or it is a bare
      home page (path '/' only — no figure is taken from a home page).
-  4. Info only (never fails): FACTS.md rows whose 'Checked' date is more than N days old (default 14)."""
+  4. Info only (never fails): FACTS.md rows whose 'Checked' date is more than N days old (default 14);
+     the count line is printed even when it is 0 (quote it in the daily report)."""
 import argparse, datetime, re, sys
 from pathlib import Path
 
@@ -67,6 +68,12 @@ def stale_rows(facts, today, days):
     return out
 
 
+def stale_summary(old, days):
+    """Report lines; the first line is always printed, so the daily report can quote the count (0 included)."""
+    head = f"info: {len(old)} FACTS.md rows last checked more than {days} days ago"
+    return [head + (":" if old else "")] + [f"  {d}  {fig}" for fig, d in old]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=14)
@@ -80,10 +87,8 @@ def main(argv=None):
         print(f"NOT IN FACTS.md: {u}  ({', '.join(sorted(set(found[u])))})")
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
     old = stale_rows(facts, today, a.days)
-    if old:
-        print(f"info: {len(old)} FACTS.md rows last checked more than {a.days} days ago:")
-        for fig, d in old:
-            print(f"  {d}  {fig}")
+    for line in stale_summary(old, a.days):
+        print(line)
     print(f"{len(bad)} problem(s)")
     return 1 if bad else 0
 

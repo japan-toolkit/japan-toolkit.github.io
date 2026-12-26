@@ -37,6 +37,9 @@ found = {"https://www.nta.go.jp/new.htm": ["tools/x/index.html"], "https://fonts
 ok(cs.unlisted(found, FACTS) == ["https://www.nta.go.jp/new.htm"], "unlisted finds only the new official link")
 old = cs.stale_rows(FACTS, datetime.date(2026, 11, 22), 14)
 ok(old == [("b", "2026-10-01")], f"stale rows: {old}")
+ok(cs.stale_summary(old, 14) == ["info: 1 FACTS.md rows last checked more than 14 days ago:", "  2026-10-01  b"],
+   f"summary: {cs.stale_summary(old, 14)}")
+ok(cs.stale_summary([], 14) == ["info: 0 FACTS.md rows last checked more than 14 days ago"], "summary 0 still printed")
 # Real site: every official link is in FACTS.md
 real = cs.unlisted(cs.site_urls(), (cs.ROOT / "ops" / "FACTS.md").read_text(encoding="utf-8"))
 ok(real == [], f"real site unlisted: {real}")

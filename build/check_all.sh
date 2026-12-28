@@ -14,6 +14,7 @@ step "untranslated script test"; node build/test_check_untranslated.js
 step "term check";            python3 build/check_terms.py
 step "stale translations";    python3 build/check_stale.py
 step "official sources";      python3 build/check_sources.py
+step "FAQ numbers in FACTS.md"; python3 build/check_faq_numbers.py
 step "links / hreflang";      python3 build/check_links.py dist
 step "pages at 390px";        node build/check_pages.js dist
 step "untranslated English";  node build/check_untranslated.js dist

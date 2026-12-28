@@ -1,0 +1,6 @@
+{
+ "_note": "Numbers in English FAQ answers that are worked out from a FACTS.md figure instead of quoted. Key: tool:item:number (item from 1). Say how each is derived. See build/check_faq_numbers.py.",
+ "payslip:3:0.5%": "= 5/1,000 (雇用保険 労働者負担 FY2026, FACTS.md row 雇用保険); the answer also says '5 per 1,000'.",
+ "payslip:3:0.55%": "= 5.5/1,000 (前年 FY2025 rate, in the same FACTS.md row 雇用保険: '前年 5.5/1,000').",
+ "takehome:2:200,000": "'about 200,000 yen' = the 月額表 令和9年分 row 199,000〜201,000円 (FACTS.md row 月額表 令和9年分 例)."
+}

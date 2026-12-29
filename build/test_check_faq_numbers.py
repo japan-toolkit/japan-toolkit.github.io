@@ -43,10 +43,35 @@ ok(not cf.in_facts("7", FACTS), "small number with no unit does not pass")
 ok(not cf.in_facts("60 days", FACTS), "60 days must not pass on 60月")
 ok(cf.in_facts("60 months", FACTS), "60 months = 60月")
 ok(cf.in_facts("2027", FACTS), "year")
+XF = "| f | 537,600円 | x | u | — | d |\n"
 found = [("x", 1, "537,600", "s"), ("x", 2, "0.5%", "s"), ("x", 3, "99,999", "s")]
-gaps, unused = cf.check(found, "537,600 円", {"x:2:0.5%": "why", "x:9:1": "gone", "_note": "n"})
+gaps, unused = cf.check(found, XF, {"x:2:0.5%": "why", "x:9:1": "gone", "_note": "n"})
 ok([g[2] for g in gaps] == ["99,999"], f"gap list {gaps}")
 ok(unused == ["x:9:1"], f"unused ok entry reported, _note ignored: {unused}")
-gaps, unused = cf.check(found[:1], "537,600", {})
+gaps, unused = cf.check(found[:1], XF, {})
 ok(gaps == [] and unused == [], "clean")
+# Row scoping: a number only counts in a row whose 'Used in' (3rd cell) names the tool.
+SF = """| a | 25%〜2% | takehome (notice) | u | — | d |
+| b | 週40時間・1日8時間; 25％以上 | payslip r.overtime | u | — | d |
+| c | 150万円; 74 万円 | take-home bonus.js | u | — | d |
+text outside the table: 30% 99,999
+"""
+ok(cf.check([("payslip", "T.r", "25%", "s")], SF, {})[0] == [], "25% passes in its own row")
+ok(cf.check([("leaving-japan", "T.r", "25%", "s")], SF, {})[0] != [], "25% of another tool's row does not pass")
+ok(cf.check([("payslip", "T.r", "30%", "s")], SF, {})[0] != [], "text outside the table does not count")
+ok(cf.check([("takehome", "T.b", "1,500,000", "s"), ("takehome", "T.b", "740,000", "s")], SF, {})[0] == [],
+   "N万 written out (also with a space before 万); 'take-home' alias")
+ok("payslip" not in cf.rows_for(SF, "takehome") and "週40" in cf.rows_for(SF, "payslip"), "rows_for")
+# Units: hours need 時間, years also pass on 歳; '0' is skipped; tags and {X} removed from page text.
+toks = [t for t, _ in cf.numbers("Beyond 8 hours a day or 40 hours a week. Between 40 and 64 years old. Enter 0.")]
+ok(toks == ["8 hours", "40 hours", "40", "64 years"], f"hour / age tokens {toks}")
+F2 = cf.normalize("週40時間・1日8時間; 40〜64歳; 5年")
+ok(cf.in_facts("8 hours", F2) and cf.in_facts("40 hours", F2), "hours = 時間")
+ok(not cf.in_facts("5 hours", F2), "5 hours must not pass on 5年")
+ok(cf.in_facts("64 years", F2), "64 years = 64歳")
+ok(cf.plain('<b>The {Y} rule:</b> 2 <a href="../x/">see</a>') .split() == ["The", "rule:", "2", "see"], "plain()")
+# Real page text: the T tables are read (no network; runs node on tools/*/index.html).
+tt = cf.t_numbers()
+ok(len(tt) > 30 and any(k == "T.taxNote" for _, k, _, _ in tt), f"T tables read: {len(tt)}")
+ok(all(not tok.startswith("0") or "." in tok for _, _, tok, _ in tt), "no bare 0 tokens")
 print(f"test_check_faq_numbers: {n} checks passed")

@@ -1,8 +1,14 @@
 {
- "_note": "Numbers in English FAQ answers and English tool-page text (T tables) that are worked out from a FACTS.md figure instead of quoted. Key: tool:item:number (FAQ item from 1, or T.<path> for page text). Say how each is derived. See build/check_faq_numbers.py.",
+ "_note": "Numbers in English FAQ answers and English tool-page text (T tables) that are worked out from a FACTS.md figure instead of quoted. Key: tool:item:number (FAQ item from 1, or T.<path> for page text; Japanese text: tool:ja:<n>:number / tool:ja:T.<path>:number). Say how each is derived. See build/check_faq_numbers.py.",
  "payslip:3:0.5%": "= 5/1,000 (雇用保険 労働者負担 FY2026, FACTS.md row 雇用保険); the answer also says '5 per 1,000'.",
  "payslip:3:0.55%": "= 5.5/1,000 (前年 FY2025 rate, in the same FACTS.md row 雇用保険: '前年 5.5/1,000').",
  "takehome:2:200,000": "'about 200,000 yen' = the 月額表 令和9年分 row 199,000〜201,000円 (FACTS.md row 月額表 令和9年分 例).",
  "nenkin-refund:T.over120:120": "= 10年 × 12 months (FACTS.md row 支給要件: 老齢年金の受給資格期間 10年); the same string also says '(10 years)'.",
- "payslip:T.r.health[1]:30%": "= 3割 (FACTS.md row 医療費の自己負担: 70歳未満「かかった医療費の3割」)."
+ "payslip:T.r.health[1]:30%": "= 3割 (FACTS.md row 医療費の自己負担: 70歳未満「かかった医療費の3割」).",
+ "payslip:ja:3:0.5%": "= 1,000分の5 (雇用保険 労働者負担 FY2026, FACTS.md row 雇用保険); same as payslip:3:0.5%.",
+ "payslip:ja:3:0.55%": "= 5.5/1,000 (前年 FY2025 rate, FACTS.md row 雇用保険 '前年 5.5/1,000'); same as payslip:3:0.55%.",
+ "takehome:ja:2:20万": "'約20万円' = the 月額表 令和9年分 row 199,000〜201,000円 (FACTS.md row 月額表 令和9年分 例); same as takehome:2:200,000.",
+ "nenkin-refund:ja:T.over120:120": "120か月 = 10年 × 12 (FACTS.md row 支給要件 10年); the string also says '（10年）'; same as nenkin-refund:T.over120:120.",
+ "nenkin-refund:ja:T.checked:12 months": "'2026年12月に確認' = the month of the last facts check (ops/FACTS.md Check log), not an official figure.",
+ "takehome:ja:T.checked:12 months": "'2026年12月に数値を確認' = the month of the last facts check (ops/FACTS.md Check log), not an official figure."
 }

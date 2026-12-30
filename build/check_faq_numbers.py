@@ -15,8 +15,11 @@ Usage: python3 build/check_faq_numbers.py [--all]      (exit 1 if a number is no
      English word, except 'N years / months / days / times / hours', which need 年 or 歳 / 月 / 日 / 倍 / 時間.
      '150万' in FACTS.md also matches 1,500,000. A bare '0' is skipped. `--all` lists every
      number with its sentence for a read by eye.
+     From 2026-12-31 the Japanese FAQ answers and Japanese T tables are read the same way (ja writes figures
+     its own way: 3割, 74万円, 60か月; keys 'tool:ja:<n>:number' / 'tool:ja:T.<path>:number'), because a
+     figure written only in Japanese (e.g. '4〜6月', English 'April–June') is not seen in the English text.
      Allowlist entries that no longer match any FAQ number are reported (exit 1) so the file stays clean."""
-import argparse, json, re, subprocess, sys
+import argparse, json, re, subprocess, sys, unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,13 +29,25 @@ ROOT = Path(__file__).resolve().parent.parent
 # ('10年'): '10 years' must not pass on '10倍'.
 SMALL_TAIL = r"(?=\s*(?:[年月日歳倍人〜/]|か月))"
 # 'N years' also passes on N歳 ('40 to 64 years old' = 40〜64歳).
-UNIT_TAIL = {"year": r"(?=\s*[年歳])", "month": r"(?=\s*(?:か|ヶ|ケ)?月)", "day": r"(?=\s*日)", "time": r"(?=\s*倍)",
-             "hour": r"(?=\s*時間)"}
+# A range in FACTS.md counts for its first number too: '40〜64歳' backs '40歳', '4〜6月' backs '4月'.
+RANGE = r"(?:\s*〜\s*\d+)?"
+UNIT_TAIL = {"year": r"(?=" + RANGE + r"\s*[年歳])", "month": r"(?=" + RANGE + r"\s*(?:か|ヶ|ケ)?月)",
+             "day": r"(?=" + RANGE + r"\s*日)", "time": r"(?=\s*倍)", "hour": r"(?=\s*時間)"}
 NUM_RE = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*[%％])?(?:\s+(years?|months?|days?|times|hours?)\b)?")
+# Japanese text (from 2026-12-31): a number may follow kana / kanji directly ('最大60か月', '月59,475円'), so only
+# ASCII letters and digits block it; the unit follows without a space. 'N万' is kept as written and matched as
+# N × 10,000 ('13万円' = 130,000円未満 in FACTS.md); 'N割' needs N割 in FACTS.md ('3割').
+# An ordinal counter ('来日1年目' = 'your first year') is not a figure and is skipped, as 'first year' is in English.
+NUM_JA_RE = re.compile(r"(?<![A-Za-z0-9.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*[%％])?(万|割)?(か月|ヶ月|ケ月|月|年|歳|日|倍|時間)?(目)?")
+JA_UNIT = {"か月": "months", "ヶ月": "months", "ケ月": "months", "月": "months", "年": "years", "歳": "years",
+           "日": "days", "倍": "times", "時間": "hours"}
 
 
-def numbers(text):
-    """[(token, sentence)] e.g. ('537,600', '...'), ('9.85%', '...')."""
+def numbers(text, lang="en"):
+    """[(token, sentence)] e.g. ('537,600', '...'), ('9.85%', '...'); lang 'ja' reads Japanese text
+    ('60か月' → '60 months', '13万' and '3割' kept as written)."""
+    if lang == "ja":
+        return numbers_ja(text)
     out = []
     for sent in re.split(r"(?<=[.!?])\s+", text):
         for m in NUM_RE.finditer(sent):
@@ -45,9 +60,26 @@ def numbers(text):
     return out
 
 
+def numbers_ja(text):
+    out = []
+    text = unicodedata.normalize("NFKC", text) if re.search(r"[０-９]", text) else text
+    for sent in re.split(r"(?<=[。！？!?])\s*", text):
+        for m in NUM_JA_RE.finditer(sent):
+            num, dec, pct, mult, unit, ordinal = m.groups()
+            if ordinal:
+                continue
+            tok = num + (dec or "") + ("%" if pct else "") + (mult or "")
+            if unit and not dec and not pct and not mult and int(num.replace(",", "")) < 100:
+                tok += " " + JA_UNIT[unit]
+            if tok == "0":
+                continue
+            out.append((tok, sent.strip()))
+    return out
+
+
 def normalize(text):
     """Full-width % → %, commas out of numbers, and 'N万' also written out (150万 → '150万 1500000')."""
-    text = text.replace("％", "%")
+    text = re.sub(r"[０-９]", lambda m: chr(ord(m.group(0)) - 0xFEE0), text.replace("％", "%"))  # 令和８年 → 令和8年
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
     return re.sub(r"(?<![\d.])(\d+)\s*万", lambda m: f"{m.group(0)} {int(m.group(1)) * 10000} ", text)
 
@@ -72,6 +104,10 @@ def in_facts(tok, facts_norm):
     tok, _, word = tok.partition(" ")
     pct = tok.endswith("%")
     num = tok.rstrip("%").replace(",", "")
+    if num.endswith("割"):
+        return re.search(r"(?<![\d.])" + re.escape(num[:-1]) + r"\s*割", facts_norm) is not None
+    if num.endswith("万"):  # 13万 → 130000 (normalize() writes FACTS.md 'N万' out the same way)
+        num = str(int(num[:-1]) * 10000)
     if pct:
         tail = r"\s*%"
     elif word:
@@ -83,15 +119,16 @@ def in_facts(tok, facts_norm):
     return re.search(r"(?<![\d.])" + re.escape(num) + tail, facts_norm) is not None
 
 
-def faq_numbers(root=ROOT):
-    """[(tool, item_no, token, sentence)] for every number in the English FAQ text."""
+def faq_numbers(root=ROOT, lang="en"):
+    """[(tool, item, token, sentence)] for every number in the FAQ text of one language
+    (item = FAQ number from 1; 'ja:<n>' for Japanese)."""
     out = []
     for f in sorted((root / "tools").glob("*/faq.json")):
         tool = f.parent.name
         for i, item in enumerate(json.loads(f.read_text(encoding="utf-8"))["items"], 1):
-            en = item["en"]
-            for tok, sent in numbers(en["q"] + " " + en["a"]):
-                out.append((tool, i, tok, sent))
+            tx = item[lang]
+            for tok, sent in numbers(tx["q"] + " " + tx["a"], lang):
+                out.append((tool, i if lang == "en" else f"{lang}:{i}", tok, sent))
     return out
 
 
@@ -105,15 +142,17 @@ def plain(text):
     return re.sub(r"\{\w+\}", " ", re.sub(r"<[^>]+>", " ", text))
 
 
-def t_numbers(root=ROOT, tools=T_TOOLS):
-    """[(tool, 'T.<path>', token, sentence)] for every number in the English T table of each tool page."""
+def t_numbers(root=ROOT, tools=T_TOOLS, lang="en"):
+    """[(tool, 'T.<path>', token, sentence)] for every number in the T table of each tool page
+    ('ja:T.<path>' for Japanese)."""
     out = []
+    pre = "" if lang == "en" else lang + ":"
     for tool in tools:
-        res = subprocess.run(["node", str(root / "build" / "dump_T.js"), tool, "en"], cwd=root,
+        res = subprocess.run(["node", str(root / "build" / "dump_T.js"), tool, lang], cwd=root,
                              capture_output=True, text=True, check=True)
         for path, text in json.loads(res.stdout):
-            for tok, sent in numbers(plain(text)):
-                out.append((tool, "T." + path, tok, sent))
+            for tok, sent in numbers(plain(text), lang):
+                out.append((tool, pre + "T." + path, tok, sent))
     return out
 
 
@@ -146,10 +185,13 @@ def main(argv=None):
     facts = (ROOT / "ops" / "FACTS.md").read_text(encoding="utf-8")
     ok = json.loads((ROOT / "build" / "faq_numbers_ok.json").read_text(encoding="utf-8"))
     faq, tt = faq_numbers(), t_numbers()
-    found = faq + tt
+    jfaq, jtt = faq_numbers(lang="ja"), t_numbers(lang="ja")
+    found = faq + tt + jfaq + jtt
     gaps, unused = check(found, facts, ok)
     print(f"numbers in English FAQ text: {len(faq)} ({len(set((t, i) for t, i, _, _ in faq))} answers); "
           f"in English page text (T tables of {len(T_TOOLS)} tools): {len(tt)} ({len(set((t, i) for t, i, _, _ in tt))} strings)")
+    print(f"numbers in Japanese FAQ text: {len(jfaq)}; in Japanese page text: {len(jtt)} "
+          f"({len(set((t, i) for t, i, _, _ in jtt))} strings)")
     if a.all:
         for tool, i, tok, sent in found:
             st = "FACTS" if in_facts(tok, normalize(rows_for(facts, tool))) else ("ok-list" if f"{tool}:{i}:{tok}" in ok else "GAP")

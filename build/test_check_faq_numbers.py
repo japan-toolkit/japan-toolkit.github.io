@@ -62,6 +62,14 @@ ok(cf.check([("payslip", "T.r", "30%", "s")], SF, {})[0] != [], "text outside th
 ok(cf.check([("takehome", "T.b", "1,500,000", "s"), ("takehome", "T.b", "740,000", "s")], SF, {})[0] == [],
    "N万 written out (also with a space before 万); 'take-home' alias")
 ok("payslip" not in cf.rows_for(SF, "takehome") and "週40" in cf.rows_for(SF, "payslip"), "rows_for")
+# Date columns (Page 更新日, Checked) do not back a number (from 2027-01-02): a year or a '1' on a check date is no figure.
+DF = """| a | 9.85% | resident-tax | https://x/20150406.html 「2年以内」 | 2026-04-01 | 2027-01-01 |
+"""
+ok(cf.check([("resident-tax", "T.c", "2027", "s")], DF, {})[0] != [], "year in the Checked column does not pass")
+ok(cf.check([("resident-tax", "T.c", "2026", "s")], DF, {})[0] != [], "year in the 更新日 column does not pass")
+ok(cf.check([("resident-tax", "T.c", "9.85%", "s"), ("resident-tax", "T.c", "2 years", "s")], DF, {})[0] == [],
+   "Value and Source columns still count")
+ok("2027-01-01" not in cf.rows_for(DF, "resident-tax") and "9.85%" in cf.rows_for(DF, "resident-tax"), "rows_for drops date columns")
 # Units: hours need 時間, years also pass on 歳; '0' is skipped; tags and {X} removed from page text.
 toks = [t for t, _ in cf.numbers("Beyond 8 hours a day or 40 hours a week. Between 40 and 64 years old. Enter 0.")]
 ok(toks == ["8 hours", "40 hours", "40", "64 years"], f"hour / age tokens {toks}")

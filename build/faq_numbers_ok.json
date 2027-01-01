@@ -9,5 +9,9 @@
  "payslip:ja:3:0.55%": "= 5.5/1,000 (前年 FY2025 rate, FACTS.md row 雇用保険 '前年 5.5/1,000'); same as payslip:3:0.55%.",
  "takehome:ja:2:20万": "'約20万円' = the 月額表 令和9年分 row 199,000〜201,000円 (FACTS.md row 月額表 令和9年分 例); same as takehome:2:200,000.",
  "nenkin-refund:ja:T.over120:120": "120か月 = 10年 × 12 (FACTS.md row 支給要件 10年); the string also says '（10年）'; same as nenkin-refund:T.over120:120.",
- "nenkin-refund:ja:T.checked:1 months": "'2027年1月に確認' = the month of the last facts check (ops/FACTS.md Check log), not an official figure."
+ "nenkin-refund:ja:T.checked:1 months": "'2027年1月に確認' = the month of the last facts check (ops/FACTS.md Check log), not an official figure.",
+ "nenkin-refund:T.checked:2027": "'Figures checked January 2027' = the year of the last facts check (ops/FACTS.md Check log), not an official figure; the FACTS.md Checked column no longer backs it (2027-01-02). Update this key when the month line changes year.",
+ "resident-tax:T.checked:2027": "'Checked January 2027' = the year of the last facts check (ops/FACTS.md Check log), not an official figure; the FACTS.md Checked column no longer backs it (2027-01-02). Update this key when the month line changes year.",
+ "nenkin-refund:ja:T.checked:2027": "'2027年1月に確認' = the year of the last facts check (ops/FACTS.md Check log), not an official figure; the FACTS.md Checked column no longer backs it (2027-01-02). Update this key when the month line changes year.",
+ "resident-tax:ja:T.checked:2027": "'2027年1月に確認' = the year of the last facts check (ops/FACTS.md Check log), not an official figure; the FACTS.md Checked column no longer backs it (2027-01-02). Update this key when the month line changes year."
 }

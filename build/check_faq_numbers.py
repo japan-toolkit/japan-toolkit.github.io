@@ -89,14 +89,20 @@ def normalize(text):
 TOOL_ALIASES = {"takehome": ("takehome", "take-home")}
 
 
+# Only the Figure, Value, Used in and Source columns count. The 'Page 更新日' and 'Checked' columns (the last two)
+# are dates of the page and of our re-read, not figures: before 2027-01-02 the year 2027 on the 'Figures checked
+# January 2027' line passed only because Checked said 2027-01-01, so a wrong year or a '1' could pass the same way.
+FIGURE_COLS = 4
+
+
 def rows_for(facts, tool):
-    """The FACTS.md table rows whose 'Used in' column (3rd) names the tool, as one text."""
+    """The FACTS.md table rows whose 'Used in' column (3rd) names the tool, as one text (date columns left out)."""
     names = TOOL_ALIASES.get(tool, (tool,))
     rows = []
     for line in facts.splitlines():
         cells = line.split("|")
         if line.startswith("|") and len(cells) > 4 and any(n in cells[3] for n in names):
-            rows.append(line)
+            rows.append("|".join(cells[:FIGURE_COLS + 1]) + "|")
     return "\n".join(rows)
 
 
